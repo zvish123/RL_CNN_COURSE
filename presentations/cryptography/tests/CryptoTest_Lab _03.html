@@ -4,7 +4,47 @@ python -m pytest test_transposition.py -v</pre><p>pytest מזהה קבצים ב�
 3 1 2
 A B C
 D E .
-→ BE C AD → BECAD</pre><h3>גזירת דרישות ובדיקות</h3><p>תחילה קראו את ההסבר וחשבו ידנית את הפלט. לכל דרישה בחרו מקרה רגיל, מקרה גבול או קלט לא חוקי לפי הצורך. בדקו הצפנה ופענוח בנפרד לפני בדיקת הלוך ושוב.</p><table><tr><th>מזהה</th><th>דרישה</th><th>קלט לדוגמה</th><th>תוצאה צפויה</th></tr><tr><td>T1</td><td>קריאת עמודות לפי דירוג הסיסמה ולא לפי מיקום</td><td dir="ltr"><code>ABCDEF, [3,1,2]</code></td><td dir="ltr"><code>BECFAD</code></td></tr><tr><td>T2</td><td>שורה חלקית ללא ריפוד</td><td dir="ltr"><code>ABCDE, [3,1,2]</code></td><td dir="ltr"><code>BECAD</code></td></tr><tr><td>T3</td><td>פענוח עצמאי עם עמודות באורכים שונים</td><td dir="ltr"><code>BECAD, [3,1,2]</code></td><td dir="ltr"><code>ABCDE</code></td></tr><tr><td>T4</td><td>סיסמה באורך 1 או ארוכה מהמסר חוקית</td><td dir="ltr"><code>ABC, [1] / AB, [3,1,2]</code></td><td dir="ltr"><code>ABC / BA</code></td></tr><tr><td>T5</td><td>רווחים נשמרים ומסר ריק נשאר ריק</td><td dir="ltr"><code>A B, [2,1] / &quot;&quot;, [2,1]</code></td><td dir="ltr"><code>&quot; AB&quot; / &quot;&quot;</code></td></tr><tr><td>T6</td><td>סיסמה לא ריקה, כל מספר 1..N בדיוק פעם אחת, int בלבד</td><td dir="ltr"><code>[], [1,1], [1,3], [0,1], [True], [1.0]</code></td><td dir="ltr"><code>ValueError</code></td></tr></table><h3>תרגול עצמאי: מדרישה לבדיקה</h3><p>בחרו שתי דרישות, הציעו לכל אחת קלט נוסף, חשבו תוצאה צפויה וכתבו assert או pytest.raises. לאחר הרצה בדקו אילו הסתעפויות עדיין לא הופעלו.</p><textarea placeholder="מזהה דרישה, קלט, תוצאה צפויה ובדיקה"></textarea><details><summary>כיצד בודקים את איכות התכנון?</summary>כל דרישה מקושרת לבדיקה; התוצאה הצפויה מחושבת מהמפרט ולא מהפונקציה הנבדקת. בודקים גם מסלולי הצלחה וגם חריגים. כיסוי שורות גבוה אינו מבטיח כיסוי דרישות מלא.</details></section><section><h2>3. מפרט ותכנון</h2><p>הסיסמה היא תמורה של 1 עד N, מספרים שלמים בלבד (לא bool). כותבים שורות וקוראים עמודות בסדר דירוג הסיסמה. אין ריפוד. רווחים נשמרים.</p><pre>from transposition import validate_secret
+→ BE C AD → BECAD</pre><div class="algorithm-detail"><h3>Transposition עם סיסמה — שינוי סדר העמודות</h3><h4>מילון מושגים משותף</h4><table><tr><th>מושג / משתנה</th><th>משמעות</th></tr><tr><td><code>message / encrypted</code></td><td>מסר מקורי / מסר מוצפן.</td></tr><tr><td><code>secret</code></td><td>רשימת דירוגים שלמים, כל מספר מ-1 עד N בדיוק פעם אחת.</td></tr><tr><td><code>n</code></td><td>מספר העמודות, אורך הסיסמה.</td></tr><tr><td><code>i</code></td><td>אינדקס עמודה במיקומה המקורי, החל מאפס.</td></tr><tr><td><code>order</code></td><td>אינדקסי העמודות מסודרים לפי דירוג הסיסמה.</td></tr><tr><td><code>q / r</code></td><td>מנה ושארית בחלוקת אורך המסר במספר העמודות.</td></tr><tr><td><code>size</code></td><td>מספר התווים בעמודה מסוימת.</td></tr><tr><td><code>pos</code></td><td>מיקום תחילת המקטע הבא במסר המוצפן.</td></tr><tr><td><code>columns</code></td><td>רשימת מחרוזות העמודות לפי מיקומן המקורי.</td></tr></table><h4>הצפנה — הסבר מילולי שלב אחר שלב</h4><ol><li>בודקים שהסיסמה אינה ריקה ושכל דירוג מ-1 עד אורך הסיסמה מופיע פעם אחת בלבד. ערכים שאינם int, כולל bool, אינם חוקיים.</li><li>יוצרים טבלה רעיונית שמספר עמודותיה שווה לאורך הסיסמה. כותבים את דירוגי הסיסמה מעל העמודות במיקומם הנתון.</li><li>כותבים את המסר משמאל לימין, שורה אחר שורה. אם השורה האחרונה חלקית, משאירים את התאים הנותרים ריקים; לא מוסיפים תווי ריפוד.</li><li>מוצאים את העמודה שדירוגה 1 וקוראים אותה מלמעלה למטה. ממשיכים לעמודה שדירוגה 2 וכן הלאה. הדירוג אינו אינדקס העמודה.</li><li>מחברים את מקטעי העמודות לפי סדר הקריאה. כל תו מקורי מופיע פעם אחת, כולל רווחים.</li></ol><h4>דוגמה להצפנה</h4><pre>message = ABCDE
+secret = [3,1,2]
+rank:  3 1 2
+       A B C
+       D E .
+order = [1,2,0]
+columns read: BE | C | AD
+encrypted = BECAD</pre><h4>מתכננים | פסאודו־קוד להצפנה</h4><pre>INPUT message, secret
+VALIDATE secret
+SET n = length(secret)
+BUILD order: column indices sorted by secret rank
+SET result = empty string
+FOR each i in order:
+    APPEND message[i::n] to result
+RETURN result</pre><h4>פענוח — הסבר מילולי שלב אחר שלב</h4><ol><li>בפענוח ידועים המסר המוצפן והסיסמה, אך אין סימנים המפרידים בין מקטעי העמודות.</li><li>מחשבים מנה ושארית של אורך המסר חלקי מספר העמודות. המנה היא מספר השורות המלאות; השארית היא מספר התאים המלאים בשורה האחרונה.</li><li>לכל עמודה יש q תווים, ול-r העמודות הראשונות במיקומן המקורי יש תו נוסף. חשוב לחשב לפי המיקום המקורי ולא לפי דירוג הסיסמה.</li><li>עוברים על העמודות לפי סדר הדירוג. חותכים מהמחרוזת המוצפנת מקטע באורך המתאים לעמודה הנוכחית, ושומרים אותו במיקומה המקורי. מקדמים את גבול החיתוך.</li><li>קוראים את הטבלה המשוחזרת לפי שורות משמאל לימין, תוך דילוג על תאים שאינם קיימים בשורה האחרונה.</li><li>מחברים את התווים למסר המקורי. אין להסיר רווחים או תווים אחרים.</li></ol><h4>דוגמה לפענוח</h4><pre>encrypted = BECAD
+secret = [3,1,2], n = 3
+q = 1, r = 2
+lengths in original order = [2,2,1]
+order = [1,2,0]
+read BE -&gt; columns[1]
+read C  -&gt; columns[2]
+read AD -&gt; columns[0]
+columns = [&quot;AD&quot;, &quot;BE&quot;, &quot;C&quot;]
+A B C
+D E .
+result = ABCDE</pre><h4>מתכננים | פסאודו־קוד לפענוח</h4><pre>INPUT encrypted, secret
+VALIDATE secret
+SET n = length(secret)
+SET q, r = divmod(length(encrypted), n)
+BUILD order: column indices sorted by secret rank
+CREATE columns: n empty strings
+SET pos = 0
+FOR each i in order:
+    SET size = q
+    IF i &lt; r: INCREASE size by 1
+    SET columns[i] = encrypted[pos:pos+size]
+    INCREASE pos by size
+SET result = empty string
+FOR k from 0 to length(encrypted)-1:
+    APPEND columns[k % n][k // n] to result
+RETURN result</pre><h4>מההסבר לדרישות ולבדיקות</h4><p>סדר דירוג שונה מסדר פיזי מוביל ל-T1; שורה חלקית ל-T2; חיתוך עמודות באורכים שונים ל-T3; סיסמה קצרה או ארוכה מהמסר ל-T4; שמירת רווחים ומסר ריק ל-T5; אימות הסיסמה ל-T6.</p></div><h3>גזירת דרישות ובדיקות</h3><p>תחילה קראו את ההסבר וחשבו ידנית את הפלט. לכל דרישה בחרו מקרה רגיל, מקרה גבול או קלט לא חוקי לפי הצורך. בדקו הצפנה ופענוח בנפרד לפני בדיקת הלוך ושוב.</p><table><tr><th>מזהה</th><th>דרישה</th><th>קלט לדוגמה</th><th>תוצאה צפויה</th></tr><tr><td>T1</td><td>קריאת עמודות לפי דירוג הסיסמה ולא לפי מיקום</td><td dir="ltr"><code>ABCDEF, [3,1,2]</code></td><td dir="ltr"><code>BECFAD</code></td></tr><tr><td>T2</td><td>שורה חלקית ללא ריפוד</td><td dir="ltr"><code>ABCDE, [3,1,2]</code></td><td dir="ltr"><code>BECAD</code></td></tr><tr><td>T3</td><td>פענוח עצמאי עם עמודות באורכים שונים</td><td dir="ltr"><code>BECAD, [3,1,2]</code></td><td dir="ltr"><code>ABCDE</code></td></tr><tr><td>T4</td><td>סיסמה באורך 1 או ארוכה מהמסר חוקית</td><td dir="ltr"><code>ABC, [1] / AB, [3,1,2]</code></td><td dir="ltr"><code>ABC / BA</code></td></tr><tr><td>T5</td><td>רווחים נשמרים ומסר ריק נשאר ריק</td><td dir="ltr"><code>A B, [2,1] / &quot;&quot;, [2,1]</code></td><td dir="ltr"><code>&quot; AB&quot; / &quot;&quot;</code></td></tr><tr><td>T6</td><td>סיסמה לא ריקה, כל מספר 1..N בדיוק פעם אחת, int בלבד</td><td dir="ltr"><code>[], [1,1], [1,3], [0,1], [True], [1.0]</code></td><td dir="ltr"><code>ValueError</code></td></tr></table><h3>תרגול עצמאי: מדרישה לבדיקה</h3><p>בחרו שתי דרישות, הציעו לכל אחת קלט נוסף, חשבו תוצאה צפויה וכתבו assert או pytest.raises. לאחר הרצה בדקו אילו הסתעפויות עדיין לא הופעלו.</p><textarea placeholder="מזהה דרישה, קלט, תוצאה צפויה ובדיקה"></textarea><details><summary>כיצד בודקים את איכות התכנון?</summary>כל דרישה מקושרת לבדיקה; התוצאה הצפויה מחושבת מהמפרט ולא מהפונקציה הנבדקת. בודקים גם מסלולי הצלחה וגם חריגים. כיסוי שורות גבוה אינו מבטיח כיסוי דרישות מלא.</details></section><section><h2>3. מפרט ותכנון</h2><p>הסיסמה היא תמורה של 1 עד N, מספרים שלמים בלבד (לא bool). כותבים שורות וקוראים עמודות בסדר דירוג הסיסמה. אין ריפוד. רווחים נשמרים.</p><pre>from transposition import validate_secret
 from transposition import encrypt_transposition_with_secret as encrypt
 from transposition import decrypt_transposition_with_secret as decrypt
 import pytest

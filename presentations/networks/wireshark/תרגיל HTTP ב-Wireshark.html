@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl"><head><meta charset="utf-8">
+<title>תרגיל HTTP ב-Wireshark</title>
+<meta name="claude:search" content="דף עבודה אינטראקטיבי בעברית על פרוטוקול HTTP וניתוח תעבורה ב-Wireshark. התלמיד מנתח הסנפה, בודק מטמון והתחברות בטופס, מקבל רמזים ובדיקה עצמית ומעתיק את התשובות להגשה. Hebrew HTTP Wireshark worksheet, packet analysis exercise.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800&family=Fira+Code:wght@400;500&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e1a21);--ink:light-dark(#12222c,#e6f0f4);--dim:light-dark(#4b606c,#a3b7c1);--deep:light-dark(#0b4a6b,#08364f);--line:light-dark(#c5d3da,#2f4652);--field:light-dark(#fff,#14252e);--http:light-dark(#dcffbf,#2c4a1c);--tcp:light-dark(#e7e6ff,#2b2b52);--link:light-dark(#0a5c88,#7ccbf2);--bad:light-dark(#b3261e,#ffb0a6)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Heebo,Arial,sans-serif;overflow-x:clip}
+.in{max-width:900px;margin:auto;padding:36px 20px}
+h1{font-size:clamp(32px,6vw,50px);line-height:1.08;font-weight:800;margin:0 0 12px}
+h2{font-size:28px;line-height:1.2;margin:0 0 8px}h3{font-size:18px;margin:0 0 8px}
+p{margin:0 0 12px;max-width:68ch}a{color:var(--link)}
+code,.m{font-family:"Fira Code",Consolas,monospace;font-size:.88em;direction:ltr;unicode-bidi:isolate;overflow-wrap:anywhere}
+input,textarea{font:16px/1.5 Heebo,Arial,sans-serif;width:100%;min-height:44px;padding:9px 12px;border:1px solid var(--line);border-radius:6px;background:var(--field);color:var(--ink)}
+textarea{min-height:84px;resize:vertical}
+button{font:500 16px Heebo,Arial,sans-serif;min-height:44px;padding:8px 18px;border:1px solid var(--link);border-radius:6px;background:transparent;color:var(--link);cursor:pointer}
+button.main{background:var(--deep);color:#fff;border-color:var(--deep)}
+:focus-visible{outline:3px solid #f08a24;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+.top{background:var(--deep);color:#fff}.top p{color:#d8ebf4}
+.ws{direction:ltr;text-align:left;background:var(--bg);color:var(--ink);border-radius:8px;overflow:hidden;font:13px/1.5 "Fira Code",Consolas,monospace;margin:22px 0 8px}
+.ws div{padding:7px 12px}.ws .f{background:var(--http);display:flex;justify-content:space-between;gap:12px}
+.ws .r{display:grid;grid-template-columns:28px 1fr 1fr 48px 1.6fr;gap:8px;border-top:1px solid var(--line)}
+.ws .h{background:var(--http)}.ws .t{background:var(--tcp)}
+.ws .d{border-top:4px solid var(--line)}.ws .d p{margin:0;max-width:none;color:inherit}
+.ws b{font:500 13px Heebo,Arial,sans-serif;color:var(--link);direction:rtl;unicode-bidi:isolate}
+.ws .f b{color:inherit;flex:none}
+.top small{font-size:14px;color:#d8ebf4}
+@media(max-width:600px){.ws .r{grid-template-columns:20px 1fr 1fr 42px}.ws .r span:last-child{grid-column:2/-1}}
+</style>
+<header class="top"><div class="in">
+<h1>תרגיל HTTP ב-Wireshark</h1>
+<p>תנתחו בקשה ותשובה, תבדקו מתי הדפדפן חוסך הורדה, ותראו מה קורה לסיסמה שנשלחת ב-HTTP. ארבעה חלקים, 100 נקודות.</p>
+<div class="ws" role="img" aria-label="תרשים של חלון Wireshark: שורת מסנן, רשימת פקטות ופירוט הפקטה הנבחרת">
+<div class="f"><span>ip.addr == 10.0.0.5</span><b>שורת המסנן</b></div>
+<div class="r t"><span>1</span><span>10.0.0.5</span><span>203.0.113.9</span><span>TCP</span><span>[SYN]</span></div>
+<div class="r h"><span>4</span><span>10.0.0.5</span><span>203.0.113.9</span><span>HTTP</span><span>GET /page HTTP/1.1</span></div>
+<div class="r h"><span>6</span><span>203.0.113.9</span><span>10.0.0.5</span><span>HTTP</span><span>HTTP/1.1 404 Not Found</span></div>
+<div class="d"><b>פירוט הפקטה הנבחרת, שכבה אחר שכבה</b><p>▸ Frame 4: 310 bytes on wire</p><p>▸ Ethernet II, Src: …, Dst: …</p><p>▸ Internet Protocol, Src: 10.0.0.5</p><p>▸ Transmission Control Protocol, Dst Port: 80</p><p>▾ Hypertext Transfer Protocol</p></div>
+</div>
+<small>איור להמחשה. הנתונים בו אינם מהתרגיל.</small>
+</div></header>
+
+<style>
+.id{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:20px}label{font-weight:500}
+@media(max-width:500px){.id{grid-template-columns:1fr}}
+ul,ol{padding-inline-start:24px;margin:0 0 16px}li{margin-bottom:6px;max-width:68ch}
+</style>
+<section><div class="in">
+<h2>לפני שמתחילים</h2>
+<ul>
+<li><b>צריך:</b> Wireshark מותקן, דפדפן (Chrome, Edge או Firefox) וחיבור לאינטרנט.</li>
+<li><b>כדאי להכיר:</b> כתובת IP, פורט, ומבנה בסיסי של בקשה ותשובה ב-HTTP.</li>
+<li><b>רק מה שמותר:</b> מסניפים רק את המחשב שלכם, ובאתר ההדגמה מבצעים רק את הפעולות שבדף.</li>
+<li><b>בדיקה עצמית:</b> בשאלות עם ערך קבוע יש כפתור בדיקה. הסברים ושאלות אישיות ייבדקו על ידי המורה.</li>
+</ul>
+<div class="id"><label>שם<input id="name" autocomplete="off"></label><label>כיתה<input id="cls" autocomplete="off"></label></div>
+</div></section>
+
+<style>
+.part{border-top:1px solid var(--line)}.pts{color:var(--dim);font-weight:400;font-size:16px}
+.know{background:var(--tcp);padding:16px 20px;border-radius:8px;margin:14px 0 18px}.know p:last-child{margin:0}
+.q{padding:22px 0;border-top:1px solid var(--line)}.q h3{font-weight:700;max-width:62ch}
+.q label{display:block;margin:10px 0 0;font-size:15px}
+.act{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:12px}
+.act output{font-weight:500}.ok{background:var(--http);padding:4px 12px;border-radius:4px}.no{color:var(--bad)}
+.tch{font-size:15px;color:var(--dim)}
+details{margin-top:10px}summary{cursor:pointer;color:var(--link);min-height:32px}details details{margin-inline-start:18px}details p{margin:4px 0}
+</style>
+<main>
+<section class="part"><div class="in"><h2>חלק 1: ניתוח הסנפה מוכנה <span class="pts">30 נקודות</span></h2>
+<p>פתחו ב-Wireshark את הקובץ <a href="https://drive.google.com/file/d/1BA6ul6rYqzN3wA7NCh-cn4ouwPRe5qQQ/view?usp=sharing">HTTP_Sniff_1.pcap</a>. ההסנפה כוללת בקשת HTTP אחת ותשובה אחת, לצד פקטות TCP.</p>
+<div class="know"><p>בקשת HTTP נפתחת בשורה עם מתודה, נתיב וגרסה. תשובה נפתחת בגרסה ובקוד סטטוס. אחרי השורה הראשונה מופיעים שדות כותרת בצורה <code>Name: value</code>.</p></div>
+<div id="p1"></div></div></section>
+
+<section class="part"><div class="in"><h2>חלק 2: הסנפה עצמית <span class="pts">22 נקודות</span></h2>
+<ol>
+<li>פתחו חלון גלישה בסתר.</li>
+<li>ב-Wireshark בחרו את כרטיס הרשת הפעיל <b>והתחילו הסנפה</b>.</li>
+<li>גלשו אל <code>http://demo.testfire.net/login.jsp</code> והמתינו לסיום הטעינה.</li>
+<li>עצרו את ההסנפה והציגו רק HTTP. חפשו בקשה שבה השדה <code>Host</code> הוא <code>demo.testfire.net</code>.</li>
+</ol>
+<div class="know"><p><b>לא רואים HTTP?</b> ודאו שהכתובת מתחילה ב-<code>http://</code>. הדפדפן עשוי להזהיר שהאתר אינו מאובטח; באתר ההדגמה הזה אפשר להמשיך. אם רואים רק TLS, קראו למורה.</p></div>
+<div id="p2"></div></div></section>
+
+<section class="part"><div class="in"><h2>חלק 3: המטמון של הדפדפן <span class="pts">24 נקודות</span></h2>
+<div class="know"><p>הדפדפן שומר עותקים של קבצים שהוריד. מקום השמירה נקרא מטמון (Cache). שרת יכול לצרף לקובץ את השדה <code>Last-Modified</code>, ובבקשה הבאה הדפדפן יכול לשאול בעזרת <code>If-Modified-Since</code> אם הקובץ השתנה מאז.</p></div>
+<ol>
+<li>רוקנו את המטמון: <code>Ctrl+Shift+Delete</code>, בחרו תמונות וקבצים שמורים, ומחקו.</li>
+<li>סגרו את הדפדפן ופתחו אותו מחדש, בחלון רגיל.</li>
+<li><b>התחילו הסנפה</b> ב-Wireshark.</li>
+<li>גלשו אל <code>http://demo.testfire.net/style.css</code>. יוצג טקסט של קובץ עיצוב, וזה תקין.</li>
+<li>המתינו לסיום הטעינה ולחצו <code>F5</code> פעם אחת. לא <code>Ctrl+F5</code>, שמתעלם מהמטמון.</li>
+<li>עצרו את ההסנפה.</li>
+</ol>
+<div id="p3"></div></div></section>
+
+<section class="part"><div class="in"><h2>חלק 4: התחברות בטופס מעל HTTP <span class="pts">24 נקודות</span></h2>
+<div class="know"><p>באתר הזה מתחברים דרך טופס בדף. הפרטים הבאים הם של משתמש הדגמה ציבורי. לעולם אל תזינו סיסמה אמיתית שלכם באתר HTTP.</p></div>
+<ol>
+<li>סגרו את כל חלונות הגלישה בסתר, ופתחו חלון סתר חדש.</li>
+<li><b>התחילו הסנפה</b> ב-Wireshark.</li>
+<li>גלשו אל <code>http://demo.testfire.net/login.jsp</code>.</li>
+<li>הזינו שם משתמש <code>jsmith</code> וסיסמה <code>demo1234</code>, ולחצו Login.</li>
+<li>כשמופיע דף החשבון, עצרו את ההסנפה.</li>
+</ol>
+<div id="p4"></div></div></section>
+</main>
+
+<style>.end{background:var(--deep);color:#fff}.end textarea{color:var(--ink)}.end button{color:#fff;border-color:#fff}.end button.main{background:#fff;color:#0b4a6b}.end p{color:#d8ebf4}#out{margin-top:14px}</style>
+<section class="end"><div class="in">
+<h2>סיכום והגשה</h2>
+<label for="ref">מה הפתיע אתכם, ומה עדיין לא ברור לכם?</label>
+<textarea id="ref"></textarea>
+<p style="margin-top:14px">העתיקו את התשובות והדביקו במסמך או במטלה. הדף אינו שולח דבר למורה. התשובות נשמרות רק בדפדפן הזה, אם הוא מאפשר זאת.</p>
+<div class="act"><button class="main" id="copy">העתקת כל התשובות</button><button id="clear">מחיקת כל התשובות</button><output id="msg" aria-live="polite"></output></div>
+<textarea id="out" hidden readonly aria-label="כל התשובות להעתקה"></textarea>
+</div></section>
+
+<script>
+{
+// a: hashes of required tokens, in order when o is set. v: closed answer label. e: explanation label. h: two hints.
+const Q=[
+[1,'1.1',2,'איזה מסנן תצוגה יציג רק פקטות HTTP?',{x:1,v:'המסנן',a:[1788255469],h:['המסנן נכתב בשורה שמעל רשימת הפקטות.','זהו שם הפרוטוקול, באותיות קטנות.']}],
+[1,'1.2',3,'באיזו גרסת HTTP השתמש הדפדפן בבקשה?',{v:'הגרסה',a:[2238981597],e:'היכן ראיתם זאת?',h:['בחרו את פקטת הבקשה ופתחו את שכבת HTTP.','הגרסה מופיעה בסוף השורה הראשונה של הבקשה.']}],
+[1,'1.3',4,'איזו תוכנת שרת רצה, באיזו גרסה, ועל איזו מערכת הפעלה?',{v:'תוכנה, גרסה ומערכת הפעלה',a:[2109578779,1189606122,194956417],e:'באיזה שדה ראיתם זאת?',h:['השרת מזדהה בתשובה, לא בבקשה.','חפשו שדה כותרת ששמו מתחיל ב-S.']}],
+[1,'1.4',4,'אילו שפות הדפדפן מצהיר שהוא מקבל, מהמועדפת ביותר?',{v:'השפות לפי הסדר, למשל fr, de',a:[790043492,1187149726,790850337,1003140370],o:1,e:'מה המשמעות של הערך q ליד השפות?',h:['חפשו בבקשה שדה שמתחיל ב-Accept.','כששפה מופיעה בלי q, ערכה 1.']}],
+[1,'1.5',3,'מהי כתובת ה-IP של הלקוח?',{v:'כתובת IP',a:[2360570390],e:'כיצד ידעתם שזה הלקוח?',h:['מי שלח את הבקשה?','הסתכלו בעמודות Source ו-Destination של פקטת הבקשה.']}],
+[1,'1.6',3,'מהי כתובת ה-IP של השרת?',{v:'כתובת IP',a:[3493423062],e:'כיצד ידעתם שזה השרת?',h:['אל מי נשלחה הבקשה?','בפקטת התשובה הכתובת הזו היא המקור.']}],
+[1,'1.7',4,'לאיזו כתובת מלאה גלש הלקוח?',{v:'הכתובת המלאה',a:[766408909],e:'מאילו שני פריטים בבקשה הרכבתם אותה?',h:['שם האתר מופיע בשדה כותרת, והנתיב בשורה הראשונה.','השדה Referer מציין מאיפה הגיע הלקוח, לא לאן הוא גולש.']}],
+[1,'1.8',4,'איזה קוד סטטוס החזיר השרת?',{v:'הקוד',a:[3180378149],e:'מה משמעות הקוד?',h:['הקוד הוא מספר בן שלוש ספרות בתשובה.','הוא מופיע בשורה הראשונה, אחרי הגרסה.']}],
+[1,'1.9',3,'מתי שינה השרת לאחרונה את הדף שהחזיר? העתיקו את הערך המלא.',{v:'תאריך ושעה',a:[1160250999,2010086880],h:['בתשובה יש שני תאריכים. רק אחד מהם עוסק בשינוי הדף.','השדה Date מציין מתי נשלחה התשובה.']}],
+[2,'2.1',4,'מהי כתובת ה-MAC של כרטיס הרשת שלכם?',{t:'הכתובת שמצאתם',e:'כיצד מצאתם אותה בהסנפה?',h:['בחרו פקטה שאתם שלחתם.','פתחו את שכבת Ethernet. אפשר לאמת עם ipconfig /all.']}],
+[2,'2.2',5,'מה גודל המסגרת (Frame) של בקשת ה-HTTP הראשונה ששלחתם לאתר?',{t:'הגודל בבתים',e:'היכן ראיתם זאת, ומדוע המסגרת גדולה מהודעת ה-HTTP עצמה?',h:['השורה הראשונה בפירוט הפקטה עוסקת במסגרת כולה.','חשבו אילו שכבות עוטפות את הודעת ה-HTTP.']}],
+[2,'2.3',4,'כמה זמן עבר מהבקשה הראשונה ועד התשובה?',{t:'הזמן, כולל יחידות',e:'כיצד מדדתם?',h:['בחרו את פקטת התשובה ופתחו את שכבת HTTP.','חפשו Time since request, או חסרו את זמני שתי הפקטות.']}],
+[2,'2.4',5,'איזו תוכנת שרת מריץ האתר: Apache HTTP Server,‏ Apache Tomcat,‏ Microsoft IIS או אחרת?',{t:'ערך השדה Server ושם התוכנה',e:'האם אפשר לדעת מהשדה את גרסת התוכנה? נמקו.',h:['העתיקו את ערך השדה Server וחפשו מה פירוש השם.','בדקו לאיזה רכיב שייך המספר שליד השם.']}],
+[2,'2.5',4,'האם תוכן התשובה מכווץ? אם כן, באיזו שיטה?',{t:'כן או לא, והשיטה',e:'על סמך מה קבעתם?',h:['הדפדפן מציע שיטות כיווץ בבקשה. השרת מצהיר בתשובה אם השתמש באחת.','השוו לתשובה בחלק 1, וחפשו Content-Encoding.']}],
+[3,'3.1',5,'האם בקשת ה-GET הראשונה כוללת <code>If-Modified-Since</code>?',{t:'כן או לא, והערך אם יש',e:'מדוע?',h:['חשבו מה היה במטמון ברגע הבקשה.']}],
+[3,'3.2',4,'איזה קוד סטטוס התקבל בתשובה הראשונה?',{v:'הקוד',a:[3180378149],e:'האם התוכן הוחזר? כיצד ידעתם?',h:['בדקו אם יש גוף אחרי הכותרות, ומה ערך Content-Length.']}],
+[3,'3.3',6,'האם בקשת ה-GET השנייה כוללת <code>If-Modified-Since</code>?',{t:'כן או לא, והערך אם יש',e:'מאיפה הגיע הערך הזה?',h:['השוו לכותרות של התשובה הראשונה.','חפשו שם תאריך זהה.']}],
+[3,'3.4',5,'איזה קוד סטטוס התקבל בתשובה השנייה?',{v:'הקוד',a:[1526300174],e:'האם התוכן נשלח שוב? מאיפה הדפדפן לקח אותו?',h:['השוו את גודל שתי התשובות.','קיבלתם אותו קוד כמו קודם? בדקו שלחצתם F5 ולא Ctrl+F5.']}],
+[3,'3.5',4,'העמקה: חזרו על הניסוי עם <code>http://demo.testfire.net/login.jsp</code>. מה קוד הסטטוס אחרי הרענון?',{t:'הקוד',e:'מה שונה בכותרות התשובה לעומת style.css, ומדוע זה משנה?',h:['חפשו Last-Modified ו-ETag בשתי התשובות.','הדף login.jsp נוצר מחדש בכל בקשה.']}],
+[4,'4.1',3,'איזה קוד סטטוס התקבל לבקשת דף ההתחברות?',{v:'הקוד',a:[3180378149],e:'מדוע השרת לא דרש סיסמה כדי להציג את הדף?',h:['מצאו את הבקשה הראשונה לנתיב login.jsp ואת התשובה אליה.']}],
+[4,'4.2',4,'באיזו מתודה ולאיזה נתיב נשלחו פרטי ההתחברות?',{v:'מתודה ונתיב',a:[248559823,3961263809],h:['חפשו את הבקשה שנשלחה ברגע הלחיצה על Login.','זו אינה בקשת GET.']}],
+[4,'4.3',5,'האם הסיסמה גלויה בהסנפה?',{t:'כן או לא, והשורה שמצאתם',e:'היכן היא מופיעה, ומה היינו רואים אילו האתר השתמש ב-HTTPS?',h:['פתחו את החלק האחרון בפירוט הבקשה, אחרי הכותרות.','אפשר ללחוץ לחיצה ימנית, Follow, HTTP Stream.']}],
+[4,'4.4',4,'איזה קוד סטטוס החזיר השרת אחרי שליחת הפרטים?',{v:'הקוד',a:[1559855412],e:'לאן השרת הפנה את הדפדפן, ובאיזה שדה זה כתוב?',h:['קודים שמתחילים ב-3 עוסקים בהפניה.','חפשו את השדה Location.']}],
+[4,'4.5',4,'איזה שדה בבקשה שאחרי ההתחברות מאפשר לשרת לזהות אתכם?',{v:'שם השדה',a:[2440322423],e:'מדוע צריך שדה כזה ב-HTTP?',h:['בדקו אילו ערכים השרת ביקש מהדפדפן לשמור.','HTTP מטפל בכל בקשה בנפרד.']}],
+[4,'4.6',4,'העמקה: העתיקו את הערך של <code>AltoroAccounts</code> ופענחו אותו מ-Base64. מה קיבלתם?',{t:'התוכן המפוענח',e:'האם המידע מוצפן? נמקו.',h:['ב-PowerShell: [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String("הערך"))','אם הפענוח נכשל, הסירו מירכאות שמקיפות את הערך.']}]
+];
+const $=i=>document.getElementById(i),K='http-ws-v1',id=n=>'q'+n.replace('.','-');
+const toks=s=>(s.toLowerCase().match(/[a-z0-9.:\-]+/g)||[]).map(x=>x.replace(/^[.:\-]+|[.:\-]+$/g,'')).filter(Boolean);
+const row=([p,n,pt,q,o])=>`<div class="q"><h3><span class="m">${n}</span> ${q} <span class="pts">(${pt} נק׳)</span></h3>
+<label>${o.v||o.t}<input id="${id(n)}-a" dir="auto" autocomplete="off" spellcheck="false"></label>
+${o.e?`<label>${o.e}<textarea id="${id(n)}-b" dir="rtl"></textarea></label>`:''}
+<div class="act">${o.v?`<button data-c="${n}">בדיקה</button><output id="${id(n)}-r" aria-live="polite"></output>`:''}${o.e||o.t?`<span class="tch">${o.v?'ההסבר ייבדק':'השאלה תיבדק'} על ידי המורה</span>`:''}</div>
+${o.h.length?`<details><summary>רמז</summary><p>${o.h[0]}</p>${o.h[1]?`<details><summary>רמז נוסף</summary><p>${o.h[1]}</p></details>`:''}</details>`:''}</div>`;
+for(const p of[1,2,3,4])$('p'+p).innerHTML=Q.filter(q=>q[0]===p).map(row).join('');
+const F=[...document.querySelectorAll('input,textarea:not(#out)')];
+const state=()=>Object.fromEntries(F.map(e=>[e.id,e.value]));
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(state()))}catch{}};
+const start=d=>{let s=d&&d.name!==undefined?d:null;if(!s)try{s=JSON.parse(localStorage.getItem(K))}catch{}if(s)F.forEach(e=>{if(typeof s[e.id]==='string')e.value=s[e.id]})};
+const hot=window.claude?.hot;hot?.snapshot?.(state);hot?.ready?hot.ready(start):start(hot?.data);
+document.addEventListener('input',e=>{save();const r=$(e.target.id.replace(/-a$/,'-r'));if(r&&r!==e.target){r.textContent='';r.className=''}});
+const shape=x=>x.replace(/\d+/g,'9');
+const check=(o,s)=>{const t=toks(s),w=t.filter(x=>o.a.includes(hx(x)));
+if(o.o)return w.map(hx).join()===o.a.join();
+if(!o.a.every(a=>w.some(x=>hx(x)===a)))return false;
+// one value expected: reject an answer that lists several candidates
+if(o.a.length===1){if(o.x)return t.length===1;if(/\d/.test(w[0]))return new Set(t.filter(x=>shape(x)===shape(w[0]))).size===1}
+return true};
+function hx(x){let h=2166136261;for(const c of 'wsh:'+x)h=Math.imul(h^c.charCodeAt(0),16777619)>>>0;return h}
+document.addEventListener('click',e=>{const n=e.target.dataset?.c;if(!n)return;const q=Q.find(x=>x[1]===n),r=$(id(n)+'-r'),s=$(id(n)+'-a').value;
+if(!s.trim()){r.className='no';r.textContent='כתבו תשובה ואז בדקו.';return}
+const k=check(q[4],s);r.className=k?'ok':'no';r.textContent=k?'נכון':q[0]===1?'עדיין לא. בדקו שוב או פתחו רמז.':'לא תואם לתשובה הצפויה. אם זה מה שמופיע אצלכם, הראו למורה.'});
+const strip=h=>h.replace(/<[^>]+>/g,'');
+$('copy').onclick=async()=>{let t=`תרגיל HTTP ב-Wireshark\nשם: ${$('name').value}\nכיתה: ${$('cls').value}\n`;
+for(const[p,n,pt,q,o]of Q){t+=`\n${n} (${pt} נק׳) ${strip(q)}\nתשובה: ${$(id(n)+'-a').value||'—'}\n`;if(o.e)t+=`${o.e} ${$(id(n)+'-b').value||'—'}\n`}
+t+=`\nרפלקציה: ${$('ref').value||'—'}\n`;
+$('out').hidden=false;$('out').value=t;$('msg').textContent='התשובות מופיעות למטה.';
+try{await navigator.clipboard.writeText(t);$('msg').textContent='הועתק. הדביקו במסמך ההגשה.'}catch{$('out').focus();$('out').select();$('msg').textContent='סומן להעתקה: לחצו Ctrl+C.'}};
+let arm=0;$('clear').onclick=()=>{if(Date.now()-arm>5000){arm=Date.now();$('msg').textContent='הכול יימחק. לחצו שוב כדי לאשר.';return}
+arm=0;F.forEach(e=>e.value='');document.querySelectorAll('[id$="-r"]').forEach(r=>{r.textContent='';r.className=''});save();$('msg').textContent='התשובות נמחקו.'};
+}
+</script></body></html>

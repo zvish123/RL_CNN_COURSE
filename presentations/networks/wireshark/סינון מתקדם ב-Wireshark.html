@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl"><head><meta charset="utf-8">
+<title>סינון מתקדם ב-Wireshark</title>
+<meta name="claude:search" content="דף עבודה אינטראקטיבי בעברית על מסנני תצוגה מתקדמים ב-Wireshark: בניית מסננים מדורגת, וציד מידע רגיש בטקסט גלוי מתוך טופס Feedback מול אתר התרגול demo.testfire.net. התלמיד כותב מסננים, מקבל בדיקה עצמית ורמזים, ומעתיק את התשובות להגשה. Hebrew Wireshark display filters worksheet.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800&family=Fira+Code:wght@400;500&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e1a21);--ink:light-dark(#12222c,#e6f0f4);--dim:light-dark(#4b606c,#a3b7c1);--deep:light-dark(#0b4a6b,#08364f);--line:light-dark(#c5d3da,#2f4652);--field:light-dark(#fff,#14252e);--hit:light-dark(#dcffbf,#2c4a1c);--miss:light-dark(#eef2f4,#17242b);--link:light-dark(#0a5c88,#7ccbf2);--bad:light-dark(#b3261e,#ffb0a6);--mark:light-dark(#fff2a8,#5a4d12)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Heebo,Arial,sans-serif;overflow-x:clip}
+.in{max-width:900px;margin:auto;padding:36px 20px}
+h1{font-size:clamp(30px,6vw,48px);line-height:1.08;font-weight:800;margin:0 0 12px}
+h2{font-size:28px;line-height:1.2;margin:0 0 8px}h3{font-size:18px;margin:0 0 8px}
+p{margin:0 0 12px;max-width:68ch}a{color:var(--link)}
+code,.m{font-family:"Fira Code",Consolas,monospace;font-size:.88em;direction:ltr;unicode-bidi:isolate;overflow-wrap:anywhere}
+input,textarea{font:16px/1.5 Heebo,Arial,sans-serif;width:100%;min-height:44px;padding:9px 12px;border:1px solid var(--line);border-radius:6px;background:var(--field);color:var(--ink)}
+.q input[dir=ltr]{font-family:"Fira Code",Consolas,monospace;font-size:15px}
+textarea{min-height:84px;resize:vertical}
+button{font:500 16px Heebo,Arial,sans-serif;min-height:44px;padding:8px 18px;border:1px solid var(--link);border-radius:6px;background:transparent;color:var(--link);cursor:pointer}
+button.main{background:var(--deep);color:#fff;border-color:var(--deep)}
+:focus-visible{outline:3px solid #f08a24;outline-offset:2px}
+ul,ol{padding-inline-start:24px;margin:0 0 16px}li{margin-bottom:6px;max-width:68ch}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+.top{background:var(--deep);color:#fff}.top p{color:#d8ebf4}.top small{font-size:14px;color:#d8ebf4}
+.bar{direction:ltr;text-align:left;margin:22px 0 8px;border-radius:8px;overflow:hidden;font:14px/1.5 "Fira Code",Consolas,monospace}
+.bar .f{background:#1a6f3a;color:#fff;padding:10px 14px;display:flex;align-items:center;gap:10px}
+.bar .f::before{content:"▾ apply";font:500 11px Heebo,sans-serif;opacity:.7;direction:rtl}
+.bar .rows div{background:var(--bg);color:var(--ink);padding:7px 14px;border-top:1px solid var(--line);display:grid;grid-template-columns:26px 1fr 54px;gap:10px}
+.bar .rows .hl{background:var(--hit)}
+.bar .rows b{font:500 13px Heebo,sans-serif;color:var(--dim);direction:rtl;unicode-bidi:isolate;grid-column:1/-1;padding-top:2px}
+</style>
+<header class="top"><div class="in">
+<h1>סינון מתקדם ב-Wireshark</h1>
+<p>הסנפה אחת יכולה להכיל אלפי פקטות. מסנן תצוגה (Display Filter) הוא איך מוצאים בתוכן בדיוק את מה שמחפשים. בחלק הראשון תבנו מסננים שכל אחד חושף פקטות אחרות; בחלק השני תשתמשו בהם כדי לצוד מידע רגיש שנשלח בטקסט גלוי. שני חלקים, 100 נקודות.</p>
+<div class="bar" role="img" aria-label="המחשה של שורת מסנן התצוגה מעל רשימת הפקטות, עם פקטה אחת מודגשת כתוצאה מהמסנן">
+<div class="f">http.request.method == "POST"</div>
+<div class="rows">
+<div>7<span>POST /doLogin HTTP/1.1</span>302</div>
+<div class="hl">9<span>POST /sendFeedback HTTP/1.1</span>200</div>
+<div><b>רק הפקטות שתואמות למסנן נשארות גלויות. השאר מוסתרות, לא נמחקות.</b></div>
+</div>
+</div>
+<small>איור להמחשה של שורת המסנן.</small>
+</div></header>
+
+<style>
+.id{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:20px}label{font-weight:500}
+@media(max-width:500px){.id{grid-template-columns:1fr}}
+.know{background:var(--miss);padding:16px 20px;border-radius:8px;margin:14px 0 18px}.know p:last-child{margin:0}
+.know code{background:var(--field);padding:1px 5px;border-radius:4px}
+.ref{display:grid;gap:8px;margin:8px 0 0}.ref div{display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:baseline}
+.ref .m{background:var(--field);padding:2px 7px;border-radius:4px;white-space:nowrap}
+</style>
+<section><div class="in">
+<h2>לפני שמתחילים</h2>
+<ul>
+<li><b>צריך:</b> Wireshark, דפדפן וחיבור לאינטרנט. עובדים מול <code>http://demo.testfire.net</code>, אתר הדגמה ציבורי של IBM.</li>
+<li><b>איפה כותבים מסנן:</b> בשורה הלבנה שמעל רשימת הפקטות. מקלידים, לוחצים Enter. ירוק = מסנן תקין, אדום = שגיאת תחביר.</li>
+<li><b>אזהרה:</b> זהו אתר ציבורי ולא מוצפן. אל תזינו בו אף פרט אמיתי שלכם — בחלק 2 תמציאו שם ומייל.</li>
+</ul>
+<div class="know"><p><b>תזכורת תחביר.</b> מסנן בנוי מ<b>שדה</b>, <b>אופרטור</b> ו<b>ערך</b>. דוגמאות:</p>
+<div class="ref">
+<div><span class="m">http.request.method&nbsp;==&nbsp;"GET"</span><span>לפי מתודה</span></div>
+<div><span class="m">http.response.code&nbsp;==&nbsp;404</span><span>לפי קוד סטטוס בתשובה</span></div>
+<div><span class="m">ip.addr&nbsp;==&nbsp;1.2.3.4</span><span>כל פקטה מהכתובת או אליה</span></div>
+<div><span class="m">http&nbsp;contains&nbsp;"word"</span><span>כל פקטת HTTP שהמחרוזת מופיעה בה</span></div>
+<div><span class="m">&amp;&amp;</span><span>וגם &nbsp;·&nbsp; <span class="m" style="padding:0 5px">||</span> או</span></div>
+</div></div>
+<div class="id"><label>שם<input id="name" autocomplete="off"></label><label>כיתה<input id="cls" autocomplete="off"></label></div>
+</div></section>
+
+<style>
+.part{border-top:1px solid var(--line)}.pts{color:var(--dim);font-weight:400;font-size:16px}
+.q{padding:22px 0;border-top:1px solid var(--line)}.q h3{font-weight:700;max-width:62ch}
+.q label{display:block;margin:10px 0 0;font-size:15px}
+.act{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:12px}
+.act output{font-weight:500}.ok{background:var(--hit);padding:4px 12px;border-radius:4px}.no{color:var(--bad)}
+.tch{font-size:15px;color:var(--dim)}
+details{margin-top:10px}summary{cursor:pointer;color:var(--link);min-height:32px}details details{margin-inline-start:18px}details p{margin:4px 0}
+mark{background:var(--mark);color:inherit;padding:0 3px;border-radius:3px}
+</style>
+<main>
+<section class="part"><div class="in"><h2>חלק 1: בניית מסננים <span class="pts">55 נקודות</span></h2>
+<p>התחילו הסנפה, גלשו אל <code>http://demo.testfire.net/login.jsp</code>, התחברו עם <code>jsmith</code> / <code>demo1234</code>, והמתינו לדף החשבון. עצרו את ההסנפה. על כל הסעיפים ענו מול ההסנפה הזו.</p>
+<div id="p1"></div></div></section>
+
+<section class="part"><div class="in"><h2>חלק 2: ציד מידע רגיש <span class="pts">45 נקודות</span></h2>
+<div class="know"><p><b>המשימה:</b> תשלחו הודעה דרך טופס Feedback, ואז תמצאו אותה בחזרה בהסנפה — הכול בטקסט גלוי. זה מראה בדיוק מה רואה מי שמאזין לרשת לא מוצפנת.</p></div>
+<ol>
+<li>התחילו הסנפה חדשה.</li>
+<li>גלשו אל <code>http://demo.testfire.net/feedback.jsp</code>.</li>
+<li>מלאו שם ומייל <b>מומצאים</b>, ובשדה ההודעה כתבו ביטוי ייחודי משלכם — למשל <code>CYBER-&lt;שם המשפחה שלכם&gt;-42</code>. נקרא לו מכאן <mark>הסימן שלכם</mark>.</li>
+<li>לחצו Submit, ואז עצרו את ההסנפה.</li>
+</ol>
+<div id="p2"></div></div></section>
+</main>
+
+<style>.end{background:var(--deep);color:#fff}.end textarea{color:var(--ink)}.end button{color:#fff;border-color:#fff}.end button.main{background:#fff;color:#0b4a6b}.end p{color:#d8ebf4}#out{margin-top:14px}</style>
+<section class="end"><div class="in">
+<h2>סיכום והגשה</h2>
+<label for="ref">אחרי מה שראיתם, נסחו במשפט אחד למה אסור להעביר סיסמאות או פרטים אישיים מעל HTTP.</label>
+<textarea id="ref"></textarea>
+<p style="margin-top:14px">העתיקו את התשובות והדביקו במטלה. הדף אינו שולח דבר למורה, והתשובות נשמרות רק בדפדפן הזה אם הוא מאפשר זאת.</p>
+<div class="act"><button class="main" id="copy">העתקת כל התשובות</button><button id="clear">מחיקת כל התשובות</button><output id="msg" aria-live="polite"></output></div>
+<textarea id="out" hidden readonly aria-label="כל התשובות להעתקה"></textarea>
+</div></section>
+
+<script>
+{
+const Q=[
+[1,'1.1',8,'כתבו מסנן שיציג <b>רק</b> את הבקשות שהדפדפן שלח במתודה POST.',{v:'המסנן',a:['http.request.method','post'],h:['השדה הוא http.request.method, והאופרטור ==.','שימו את הערך במירכאות: == "POST".']}],
+[1,'1.2',10,'כתבו מסנן שיציג רק את תשובת ההפניה (redirect) שהתקבלה אחרי התחברות מוצלחת.',{v:'המסנן',a:['http.response.code','302'],h:['קודי הפניה מתחילים ב-3. ההפניה אחרי התחברות היא 302.','השדה הוא http.response.code.']}],
+[1,'1.3',10,'הפעילו את המסנן <code>http contains "password"</code>. אילו פקטות הופיעו, והאם אלה פרטי ההתחברות ששלחתם? נמקו.',{t:'אילו פקטות, וכן/לא',e:'הסבירו מה בדיוק מתאים למחרוזת הזו',h:['contains מחפש את המחרוזת בכל תוכן הפקטה, כולל גוף התשובה.','בדף login.jsp יש שדה מסוג type="password". זה מה שמתאים, לא הערך ששלחתם.']}],
+[1,'1.4',9,'מה שם השדה שבו הדפדפן שלח בפועל את הסיסמה (הסתכלו בגוף בקשת ה-POST)?',{v:'שם השדה',x:1,a:['passw'],h:['פתחו את ה-POST אל doLogin וראו את גוף הבקשה: uid=...&...=...','זה אינו password. השם קוצר.']}],
+[1,'1.5',10,'כעת כתבו מסנן contains שימצא את הפקטה שבה הסיסמה <b>נשלחה</b> בפועל (ולא את דף ההתחברות).',{v:'המסנן',a:['http','contains','passw'],e:'מדוע המסנן הזה מצליח במקום "password"?',h:['השתמשו בשם השדה מהסעיף הקודם.','http contains "passw" — המחרוזת הזו נמצאת בגוף הבקשה ששלחתם.']}],
+[1,'1.6',8,'כתבו מסנן אחד המשלב שני תנאים: רק בקשות POST, ורק כאלה שהולכות אל כתובת ה-IP של השרת שראיתם.',{t:'המסנן המלא',e:'איזה אופרטור חיבר ביניהם?',h:['חברו שני תנאים עם &&.','http.request.method == "POST" && ip.addr == <כתובת השרת>']}],
+[2,'2.1',10,'הסתכלו בבקשה ששלחה את ההודעה. באיזו מתודה ולאיזה נתיב היא נשלחה?',{v:'מתודה ונתיב',a:['post','sendfeedback'],h:['זו הבקשה שנוצרה ברגע הלחיצה על Submit.','הנתיב מופיע בשורה הראשונה של הבקשה, אחרי POST.']}],
+[2,'2.2',9,'מצאו את הסימן שלכם בהסנפה. באיזה כלי של Wireshark השתמשתם, ומה כתבתם?',{t:'הכלי והפעולה',e:'תארו את הצעד',h:['אפשר מסנן: http contains "<הסימן שלכם>".','אפשר גם לחיצה ימנית על הבקשה → Follow → HTTP Stream, ולקרוא את כל ההודעה ברצף.']}],
+[2,'2.3',14,'פתחו את גוף בקשת ה-POST. רשמו את ארבעת שמות השדות שבהם נשלחו השם, המייל, הנושא וההודעה — בדיוק כפי שהם מופיעים ברשת.',{v:'ארבעת שמות השדות',a:['name','email_addr','subject','comments'],e:'האם שם השדה זהה לתווית שהופיעה לכם במסך? מה זה מלמד?',h:['הם מופרדים ב-& בגוף הבקשה, בפורמט שם=ערך.','שימו לב: המייל וההודעה נשלחים בשמות שונים מהתוויות שראיתם (email_addr, comments).']}],
+[2,'2.4',12,'דמיינו שאותה הודעה בדיוק נשלחה מעל HTTPS. מה היה משתנה בהסנפה, ולמה זה מוכיח את הערך של הצפנה?',{t:'מה היה משתנה ולמה',e:'',h:['חשבו מה הייתם רואים במקום הטקסט הקריא: שם, מייל, תוכן.','ב-HTTPS התוכן מוצפן, ומי שמאזין רואה רק מידע TLS בלי השדות.']}]
+];
+const $=i=>document.getElementById(i),K='filter-ws-v1',id=n=>'q'+n.replace('.','-');
+const toks=s=>(s.toLowerCase().match(/[a-z0-9._\-]+/g)||[]).map(x=>x.replace(/^[._\-]+|[._\-]+$/g,'')).filter(Boolean);
+const hx=x=>{let h=2166136261;for(const c of 'wsh:'+x)h=Math.imul(h^c.charCodeAt(0),16777619)>>>0;return h};
+const row=([p,n,pt,q,o])=>`<div class="q"><h3><span class="m">${n}</span> ${q} <span class="pts">(${pt} נק׳)</span></h3>
+<label>${o.v||o.t}<input id="${id(n)}-a" dir="${o.v?'ltr':'auto'}" autocomplete="off" spellcheck="false"></label>
+${o.e?`<label>${o.e}<textarea id="${id(n)}-b" dir="rtl"></textarea></label>`:''}
+<div class="act">${o.v?`<button data-c="${n}">בדיקה</button><output id="${id(n)}-r" aria-live="polite"></output>`:''}${o.e||o.t?`<span class="tch">${o.v?'ההסבר ייבדק':'השאלה תיבדק'} על ידי המורה</span>`:''}</div>
+${o.h.length?`<details><summary>רמז</summary><p>${o.h[0]}</p>${o.h[1]?`<details><summary>רמז נוסף</summary><p>${o.h[1]}</p></details>`:''}</details>`:''}</div>`;
+for(const p of[1,2])$('p'+p).innerHTML=Q.filter(q=>q[0]===p).map(row).join('');
+const F=[...document.querySelectorAll('input,textarea:not(#out)')];
+const state=()=>Object.fromEntries(F.map(e=>[e.id,e.value]));
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(state()))}catch{}};
+const start=d=>{let s=d&&d.name!==undefined?d:null;if(!s)try{s=JSON.parse(localStorage.getItem(K))}catch{}if(s)F.forEach(e=>{if(typeof s[e.id]==='string')e.value=s[e.id]})};
+const hot=window.claude?.hot;hot?.snapshot?.(state);hot?.ready?hot.ready(start):start(hot?.data);
+document.addEventListener('input',e=>{save();const r=$(e.target.id.replace(/-a$/,'-r'));if(r&&r!==e.target){r.textContent='';r.className=''}});
+const check=(o,s)=>{const t=toks(s);if(o.x&&t.length!==o.a.length)return false;return o.a.every(a=>t.some(x=>hx(x)===hx(a)))};
+document.addEventListener('click',e=>{const n=e.target.dataset?.c;if(!n)return;const q=Q.find(x=>x[1]===n),r=$(id(n)+'-r'),s=$(id(n)+'-a').value;
+if(!s.trim()){r.className='no';r.textContent='כתבו תשובה ואז בדקו.';return}
+const k=check(q[4],s);r.className=k?'ok':'no';r.textContent=k?'נכון':'עדיין לא. בדקו שוב או פתחו רמז.'});
+const strip=h=>h.replace(/<[^>]+>/g,'').replace(/&lt;/g,'<').replace(/&gt;/g,'>');
+$('copy').onclick=async()=>{let t=`סינון מתקדם ב-Wireshark\nשם: ${$('name').value}\nכיתה: ${$('cls').value}\n`;
+for(const[p,n,pt,q,o]of Q){t+=`\n${n} (${pt} נק׳) ${strip(q)}\nתשובה: ${$(id(n)+'-a').value||'—'}\n`;if(o.e)t+=`${strip(o.e)} ${$(id(n)+'-b').value||'—'}\n`}
+t+=`\nסיכום: ${$('ref').value||'—'}\n`;$('out').hidden=false;$('out').value=t;$('msg').textContent='התשובות מופיעות למטה.';
+try{await navigator.clipboard.writeText(t);$('msg').textContent='הועתק. הדביקו במטלה.'}catch{$('out').focus();$('out').select();$('msg').textContent='סומן להעתקה: לחצו Ctrl+C.'}};
+let arm=0;$('clear').onclick=()=>{if(Date.now()-arm>5000){arm=Date.now();$('msg').textContent='הכול יימחק. לחצו שוב כדי לאשר.';return}
+arm=0;F.forEach(e=>e.value='');document.querySelectorAll('[id$="-r"]').forEach(r=>{r.textContent='';r.className=''});save();$('msg').textContent='התשובות נמחקו.'};
+}
+</script></body></html>

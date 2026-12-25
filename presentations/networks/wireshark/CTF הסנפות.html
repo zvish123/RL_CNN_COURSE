@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl"><head><meta charset="utf-8">
+<title>CTF הסנפות</title>
+<meta name="claude:search" content="משחק CTF אינטראקטיבי בעברית לתרגול Wireshark: שישה אתגרי הסנפה נעולים בשרשרת, בכל אחד פרט חבוי בקובץ pcap הניתן להורדה מהדף (גרסת שרת, שפה, סיסמה, קוד סטטוס, דגל בעוגייה, Basic auth). התלמיד פותר, מזין דגל, נבדק מול SHA-256 מוצפן ומנוקד לפי דיוק ומהירות, עם טיימר וקוד הגשה למורה. Hebrew packet-sniffing CTF.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800;900&family=Fira+Code:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f7f8,#0a1419);--card:light-dark(#fff,#13232c);--ink:light-dark(#0f1e27,#e8f1f5);--dim:light-dark(#50666f,#9fb4bd);--line:light-dark(#d2dde2,#294049);--field:light-dark(#fff,#0c1a21);--acc:light-dark(#0b8a5a,#39d98a);--accd:light-dark(#076b45,#39d98a);--warn:light-dark(#b3261e,#ff9a8f);--gold:light-dark(#9a6b00,#ffd36b);--pill:light-dark(#e7eef1,#1c2f38)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:84px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Heebo,Arial,sans-serif;overflow-x:clip}
+.in{max-width:940px;margin:auto;padding:0 20px}
+h1{font-size:clamp(34px,7vw,60px);line-height:1;font-weight:900;margin:0 0 10px;letter-spacing:-.5px}
+h2{font-size:22px;margin:0}p{margin:0 0 12px;max-width:68ch}a{color:var(--accd)}
+code,.m{font-family:"Fira Code",Consolas,monospace;direction:ltr;unicode-bidi:isolate;overflow-wrap:anywhere}
+input{font:16px/1.5 Heebo,Arial,sans-serif;width:100%;min-height:46px;padding:9px 13px;border:1px solid var(--line);border-radius:8px;background:var(--field);color:var(--ink)}
+input:disabled{opacity:.6}
+button{font:700 16px Heebo,Arial,sans-serif;min-height:46px;padding:9px 20px;border:1px solid var(--accd);border-radius:8px;background:var(--accd);color:#fff;cursor:pointer}
+button:disabled{opacity:.5;cursor:not-allowed}
+button.ghost{background:transparent;color:var(--accd)}
+:focus-visible{outline:3px solid #f0932b;outline-offset:2px}
+ul,ol{padding-inline-start:22px}li{margin-bottom:5px;max-width:68ch}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+.hero{background:light-dark(#0b2d3a,#071318);color:#eaf6fb;padding:38px 0 30px;border-bottom:3px solid var(--acc)}
+.hero p{color:#aecdd8;max-width:60ch}
+.tag{font:700 13px "Fira Code",monospace;letter-spacing:2px;white-space:normal;color:var(--acc);text-transform:uppercase}
+.hud{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--line);backdrop-filter:blur(6px)}
+.hud .in{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center;padding-block:10px}
+.stat{display:flex;align-items:baseline;gap:7px}.stat b{font:800 22px "Fira Code",monospace}.stat span{font-size:13px;color:var(--dim)}
+.stat.solved b{color:var(--acc)}.grow{flex:1 1 40px}
+.hud input{min-height:40px;max-width:200px}
+</style>
+<header class="hero"><div class="in">
+<div class="tag">packet sniffing · capture the flag</div>
+<h1>CTF הסנפות</h1>
+<p>שישה קובצי הסנפה, בכל אחד פרט אחד חבוי. הורידו כל קובץ מהאתגר, פִתחו אותו ב-Wireshark, חלצו את הדגל והזינו אותו. כל אתגר נפתח רק אחרי שפתרתם את הקודם. הניקוד לפי <b>דיוק</b> — ניסיון שגוי מוריד נקודות — ולפי <b>מהירות</b>, לפי הזמן הכולל.</p>
+</div></header>
+
+<div class="hud"><div class="in">
+<label class="stat"><span>שם:</span><input id="who" placeholder="השם שלך" autocomplete="off" aria-label="שם"></label>
+<span class="grow"></span>
+<div class="stat solved"><b id="nsolved">0</b><span>/6 נפתרו</span></div>
+<div class="stat"><b id="pts">0</b><span>נק׳</span></div>
+<div class="stat"><b id="clock">00:00</b><span>זמן</span></div>
+</div></div>
+
+<main class="in" id="chs" style="padding-top:22px"></main>
+
+<style>
+.ch{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px 22px;margin:16px 0;box-shadow:0 1px 0 light-dark(#e7edf0,#0c161b)}
+.ch.done{border-color:var(--acc)}.ch.lock{opacity:.85}
+.ch header{display:flex;align-items:center;gap:12px;margin-bottom:8px}
+.num{flex:none;width:40px;height:40px;border-radius:10px;background:var(--pill);display:grid;place-items:center;font:800 19px "Fira Code",monospace}
+.ch.done .num{background:var(--acc);color:#071318}
+.ch h2 small{display:block;font:500 13px Heebo;color:var(--dim)}
+.pill{margin-inline-start:auto;flex:none;font:700 13px Heebo;background:var(--pill);color:var(--dim);padding:4px 11px;border-radius:20px}
+.ch.done .pill{background:color-mix(in srgb,var(--acc) 22%,transparent);color:var(--accd)}
+.file{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:4px 0 10px}
+.file a{display:inline-flex;align-items:center;gap:7px;font:700 14px "Fira Code",monospace;background:var(--pill);color:var(--ink);text-decoration:none;padding:7px 12px;border-radius:8px;border:1px solid var(--line)}
+.go{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}.go input{flex:1 1 220px;font-family:"Fira Code",monospace;font-size:15px}
+.res{margin-top:10px;font-weight:700;min-height:1.2em}.res.ok{color:var(--acc)}.res.no{color:var(--warn)}
+details{margin-top:10px}summary{cursor:pointer;color:var(--accd);min-height:32px;font-weight:500}
+details p{margin:6px 0;color:var(--dim)}
+.att{font-size:13px;color:var(--dim);margin-top:6px}
+.noid{color:var(--warn);font-weight:500;font-size:14px}
+.locked-msg{display:none;color:var(--dim);font-weight:500;padding:6px 0}
+.ch.lock .locked-msg{display:block}.ch.lock .body{display:none}
+</style>
+
+<style>
+.finish{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px;margin:18px 0 60px}
+.finish.win{border-color:var(--gold);box-shadow:0 0 0 2px color-mix(in srgb,var(--gold) 30%,transparent)}
+.code{font:700 15px "Fira Code",monospace;background:var(--field);border:1px dashed var(--line);border-radius:8px;padding:12px;margin:12px 0;word-break:break-all;direction:ltr;text-align:left}
+.btns{display:flex;flex-wrap:wrap;gap:10px}
+#msg{font-weight:700;margin-inline-start:6px}
+</style>
+<section class="in"><div class="finish" id="fin">
+<h2>הגשה</h2>
+<p>כשסיימתם, לחצו "צור קוד הגשה" ושלחו את הקוד למורה. הוא מכיל את השם, הניקוד, הזמן ומספר הניסיונות בכל אתגר.</p>
+<div class="btns"><button id="mk">צור קוד הגשה</button><button class="ghost" id="rst">אפס הכול</button><output id="msg" aria-live="polite"></output></div>
+<div class="code" id="code" hidden></div>
+</div></section>
+
+<script>
+const PEPPER='w1r3sh4rk-ctf-pepper',ITER=5000;
+const ANS={"1": {"salt": "a91f", "d": ["1d42f3d7ee1d4a1d51a7fc9a0a3d9b80712189898fe53b27fd28b4c27e02a60f", "eb8e391d1fc0a619101a7ed032322db901ffde973aefa6809c1d1e807cf03448"]}, "2": {"salt": "7c2e", "d": ["02c39970a20a82d8338753c915e0b3687e4574851c4608e3064d997ab77bd6b5", "60b3ff613ed26fa96b27644aa9a85edc887c628eead0c3bb9cca246ac148865c"]}, "3": {"salt": "3d80", "d": ["0d32a76ba30bacb66ed8ff904fa835fcc714d8f08f62f83897fa5e689eabfa53"]}, "4": {"salt": "b4f5", "d": ["e96e2cfa53ee0f545155f6fb98668d9fe041d17651072c3c11d5fd8c4289cd9f"]}, "5": {"salt": "0e6a", "d": ["33e844b95bc746c6436c17018336280589d5978e7a69e18c20f4e75de63325a1", "e88c9b4bc4b646f9badb15df278c8281b80d4268aa2629124c26bbf977aceced"]}, "6": {"salt": "9d17", "d": ["27163839bc273549fd19113c5da14bd9dd6035a834b88999c02d17d36f82c186", "7ceb71716047f4c9e4a4e581c6c6fd7b577a189d5d5c7dfc848a922ef2019589"]}};
+</script>
+<script>
+function sha256(ascii){
+ function rr(n,x){return(x>>>n)|(x<<(32-n))}
+ var M=Math,h=[],k=[],p=M.pow,primes=[],i=2,j;
+ function isP(n){for(var d=2;d*d<=n;d++)if(n%d<1)return false;return n>1}
+ for(;primes.length<64;i++)if(isP(i)){if(primes.length<8)h.push((p(i,.5)*2**32)|0>>>0);k.push((p(i,1/3)*2**32)|0>>>0);primes.push(i)}
+ h=h.map(x=>x>>>0);k=k.map(x=>x>>>0);
+ var bytes=[];for(i=0;i<ascii.length;i++){var c=ascii.charCodeAt(i);
+  if(c<128)bytes.push(c);else if(c<2048){bytes.push(192|c>>6,128|c&63)}
+  else if(c<55296||c>=57344){bytes.push(224|c>>12,128|c>>6&63,128|c&63)}
+  else{i++;var c2=ascii.charCodeAt(i);c=65536+((c&1023)<<10)+(c2&1023);bytes.push(240|c>>18,128|c>>12&63,128|c>>6&63,128|c&63)}}
+ var l=bytes.length,bl=l*8;bytes.push(128);while(bytes.length%64!=56)bytes.push(0);
+ for(i=7;i>=0;i--)bytes.push((bl/p(2,i*8))&255);
+ var w=[],H=h.slice();
+ for(var o=0;o<bytes.length;o+=64){
+  for(i=0;i<16;i++)w[i]=(bytes[o+i*4]<<24|bytes[o+i*4+1]<<16|bytes[o+i*4+2]<<8|bytes[o+i*4+3])>>>0;
+  for(i=16;i<64;i++){var s0=(rr(7,w[i-15])^rr(18,w[i-15])^(w[i-15]>>>3))>>>0,s1=(rr(17,w[i-2])^rr(19,w[i-2])^(w[i-2]>>>10))>>>0;w[i]=(w[i-16]+s0+w[i-7]+s1)>>>0}
+  var a=H[0],b=H[1],c=H[2],d=H[3],e=H[4],f=H[5],g=H[6],hh=H[7];
+  for(i=0;i<64;i++){var S1=(rr(6,e)^rr(11,e)^rr(25,e))>>>0,ch=((e&f)^(~e&g))>>>0,t1=(hh+S1+ch+k[i]+w[i])>>>0,S0=(rr(2,a)^rr(13,a)^rr(22,a))>>>0,mj=((a&b)^(a&c)^(b&c))>>>0,t2=(S0+mj)>>>0;hh=g;g=f;f=e;e=(d+t1)>>>0;d=c;c=b;b=a;a=(t1+t2)>>>0}
+  H[0]=(H[0]+a)>>>0;H[1]=(H[1]+b)>>>0;H[2]=(H[2]+c)>>>0;H[3]=(H[3]+d)>>>0;H[4]=(H[4]+e)>>>0;H[5]=(H[5]+f)>>>0;H[6]=(H[6]+g)>>>0;H[7]=(H[7]+hh)>>>0}
+ return H.map(x=>('00000000'+x.toString(16)).slice(-8)).join('')}
+</script>
+<script>
+{
+// ===== הגדרות המורה: הדביקו כאן את מזהה הקובץ (File ID) מ-Google Drive לכל אתגר,
+//      ואת שם הקובץ להצגה. המזהה הוא החלק שבין /d/ ל-/view בקישור השיתוף של Drive.
+//      דוגמה: https://drive.google.com/file/d/1AbCdEfGhIJKlmnOpQ/view  ->  id:'1AbCdEfGhIJKlmnOpQ'
+const FILES={
+ 1:{id:'1cFXMSBhuNg3rOStM74PfDBsIkLrLpF4T',name:'ctf1.pcap'},
+ 2:{id:'1DpYthzw_4o1b5IEKNXKSayQXrDcpEOH-',name:'ctf2.pcap'},
+ 3:{id:'1zQ0VdLZMg09QyTSj9z9myg46Qw-Ibhr0',name:'ctf3.pcap'},
+ 4:{id:'1Uj60oYBbOgO6wMbZeBDXcYkOIVlEhbMZ',name:'ctf4.pcap'},
+ 5:{id:'1v41lqjReWcT1nC6Pnkt7VFJrAlM3lCKm',name:'ctf5.pcap'},
+ 6:{id:'1q6BBgc8PC3EjShOC6jwp4JwHLfQx_5p5',name:'ctf6.pcap'},
+};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const dlLink=n=>{const f=FILES[n]||{};return f.id?`<a href="https://drive.google.com/uc?export=download&id=${encodeURIComponent(f.id)}" rel="noopener">⬇ הורדת ${esc(f.name||('ctf'+n+'.pcap'))}</a><span style="font-size:13px;color:var(--dim)">פִתחו ב-Wireshark</span>`:`<span class="noid">⚠ המורה עדיין לא הזין מזהה Google Drive לקובץ זה</span>`;};
+const CH=[
+{n:1,t:'גרסת השרת',s:'איזו תוכנת שרת ובאיזו גרסה?',f:'ctf1.pcap',hint:['סננו ל-http והסתכלו בתשובת השרת.','חפשו את שדה הכותרת Server. הדגל הוא הערך שלו, למשל שם/גרסה.'],pts:100},
+{n:2,t:'שפת הלקוח',s:'איזו שפה הדפדפן ביקש, המועדפת ביותר?',f:'ctf2.pcap',hint:['הפעם המידע בבקשה, לא בתשובה.','חפשו Accept-Language. הדגל הוא קוד השפה הראשון.'],pts:100},
+{n:3,t:'סיסמה בטקסט גלוי',s:'איזו סיסמה נשלחה בהתחברות?',f:'ctf3.pcap',hint:['יש כאן בקשת POST אחת. פתחו את גוף הבקשה.','השדה נקרא passw. שימו לב ש-%21 הוא התו !'],pts:100},
+{n:4,t:'הקוד החריג',s:'בין כל התשובות, קוד סטטוס אחד חריג. מהו?',f:'ctf4.pcap',hint:['סננו http.response.code ועברו על הקודים.','רובם 200. אחד שונה, ומצחיק.'],pts:100},
+{n:5,t:'הדגל בעוגייה',s:'מוסתר דגל בפורמט FLAG{...}. מצאו אותו.',f:'ctf5.pcap',hint:['חפשו את הכותרת Set-Cookie בתשובה הראשונה.','ערך העוגייה מקודד ב-Base64. פענחו אותו.'],pts:100},
+{n:6,t:'מי מחובר',s:'מצאו את הסיסמה שבכותרת ההרשאה.',f:'ctf6.pcap',hint:['חפשו את הכותרת Authorization בבקשה.','אחרי המילה Basic יש Base64 של user:password. פענחו.'],pts:100},
+];
+const PEN=20,$=i=>document.getElementById(i),K='ctf-sniff-v2';
+const norm=s=>(s.toLowerCase().match(/[a-z0-9._\-]+/g)||[]).map(x=>x.replace(/^[._\-]+|[._\-]+$/g,'')).filter(Boolean).join(' ');
+const H=(s,salt)=>{let x=sha256(PEPPER+salt+':'+norm(s));for(let i=0;i<ITER;i++)x=sha256(x);return x};
+const ok=(n,s)=>{const a=ANS[n];return a.d.includes(H(s,a.salt))};
+let S={who:'',t0:0,done:{},att:{}};
+try{const x=JSON.parse(localStorage.getItem(K));if(x)S=Object.assign(S,x)}catch{}
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch{}};
+const started=()=>S.t0>0,allDone=()=>CH.every(c=>S.done[c.n]);
+const unlocked=n=>n===1||!!S.done[n-1];
+const score=()=>CH.reduce((a,c)=>a+(S.done[c.n]?Math.max(PEN,c.pts-PEN*(S.att[c.n]||0)):0),0);
+const elapsed=()=>started()?Math.floor(((S.stop||Date.now())-S.t0)/1000):0;
+const mmss=s=>String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
+$('chs').innerHTML=CH.map(c=>`<div class="ch" id="c${c.n}"><header><div class="num">${c.n}</div>
+<h2>${c.t}<small>${c.s}</small></h2><div class="pill" id="p${c.n}">${c.pts} נק׳</div></header>
+<div class="locked-msg">🔒 פִתרו את האתגר הקודם כדי לפתוח את האתגר הזה.</div>
+<div class="body"><div class="file">${dlLink(c.n)}</div>
+<div class="go"><input id="i${c.n}" placeholder="הזינו את הדגל" autocomplete="off" spellcheck="false"><button data-n="${c.n}">שליחה</button></div>
+<div class="res" id="r${c.n}"></div><div class="att" id="a${c.n}"></div>
+<details><summary>רמז</summary><p>${c.hint[0]}</p><details><summary>רמז נוסף</summary><p>${c.hint[1]}</p></details></details></div></div>`).join('');
+function paintCh(c){const el=$('c'+c.n),d=S.done[c.n],at=S.att[c.n]||0,lk=!unlocked(c.n);
+el.classList.toggle('done',!!d);el.classList.toggle('lock',lk);
+$('p'+c.n).textContent=(d?Math.max(PEN,c.pts-PEN*at):c.pts)+' נק׳';
+const inp=$('i'+c.n),btn=el.querySelector('button[data-n]');
+if(inp){inp.disabled=!!d||lk;btn.disabled=!!d||lk;
+ if(d){$('r'+c.n).className='res ok';$('r'+c.n).textContent='✓ נפתר';if(inp.value!==d)inp.value=d}
+ $('a'+c.n).textContent=at?`ניסיונות שגויים: ${at}`:'';}}
+function paintHud(){$('nsolved').textContent=CH.filter(c=>S.done[c.n]).length;$('pts').textContent=score();
+$('clock').textContent=mmss(elapsed());$('fin').classList.toggle('win',allDone());}
+function paintAll(){CH.forEach(paintCh);paintHud()}
+$('who').value=S.who||'';
+$('who').addEventListener('input',e=>{S.who=e.target.value;save()});
+function begin(){if(!started()){S.t0=Date.now();save()}}
+document.addEventListener('click',e=>{const n=+(e.target.dataset?.n||0);if(!n)return;
+const c=CH.find(x=>x.n===n);if(S.done[n]||!unlocked(n))return;const s=$('i'+n).value;
+if(!s.trim()){$('r'+n).className='res no';$('r'+n).textContent='הזינו דגל לפני שליחה.';return}
+begin();
+if(ok(n,s)){S.done[n]=s.trim();if(allDone())S.stop=Date.now();save();paintAll();
+ $('r'+n).textContent=allDone()?'✓ נפתר — סיימת את כולם! צור קוד הגשה למטה.':'✓ נפתר — האתגר הבא נפתח.';
+ const nx=$('c'+(n+1));if(nx&&!allDone())nx.scrollIntoView({behavior:'smooth',block:'center'});}
+else{S.att[n]=(S.att[n]||0)+1;save();paintCh(c);paintHud();
+ $('r'+n).className='res no';$('r'+n).textContent=`✗ לא נכון. −${PEN} נק׳. נסו שוב או פתחו רמז.`;}});
+paintAll();
+setInterval(()=>{if(started()&&!S.stop)paintHud()},1000);
+$('mk').onclick=()=>{if(!S.who.trim()){$('msg').textContent='מלאו שם למעלה קודם.';return}
+const at=CH.map(c=>S.done[c.n]?(S.att[c.n]||0):'-').join('');
+const base=`${S.who.trim()}|${score()}|${mmss(elapsed())}|${CH.filter(c=>S.done[c.n]).length}/6|${at}`;
+const sum=sha256(base).slice(0,5);const code=`CTF-${base}-${sum}`;
+$('code').hidden=false;$('code').textContent=code;
+navigator.clipboard?.writeText(code).then(()=>$('msg').textContent='הקוד הועתק. שלחו אותו למורה.',()=>$('msg').textContent='העתיקו את הקוד למטה.');};
+let arm=0;$('rst').onclick=()=>{if(Date.now()-arm>5000){arm=Date.now();$('msg').textContent='זה ימחק את כל ההתקדמות. לחצו שוב לאישור.';return}
+arm=0;const w=S.who;S={who:w,t0:0,done:{},att:{}};save();location.reload();};
+}
+</script></body></html>

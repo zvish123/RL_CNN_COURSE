@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>שיעור 3 — יישום: WinRecon | WinAPI | מגמת סייבר</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;600;700;900&family=Fira+Code:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#030408;--s1:#07090f;--s2:#0b0e18;--border:#1a2438;--border2:#243050;--cyan:#00d4ff;--red:#ff2255;--green:#00ff88;--gold:#ffaa00;--purple:#9966ff;--text:#c0d0e8;--dim:#4a6076;--dim2:#2a3850;}
+*{margin:0;padding:0;box-sizing:border-box;}
+html,body{height:100%;}
+body{background:var(--bg);color:var(--text);font-family:'Heebo',sans-serif;overflow:hidden;}
+body::before{content:'';position:fixed;inset:0;z-index:0;pointer-events:none;background-image:linear-gradient(rgba(0,212,255,.016) 1px,transparent 1px),linear-gradient(90deg,rgba(0,212,255,.016) 1px,transparent 1px);background-size:38px 38px;}
+.pbar{position:fixed;top:0;left:0;height:3px;z-index:100;width:0;background:linear-gradient(90deg,var(--purple),var(--cyan));transition:width .35s ease;}
+.deck{position:relative;height:100vh;z-index:1;}
+.slide{position:absolute;inset:0;display:none;flex-direction:column;padding:48px 68px 96px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--border2) transparent;}
+.slide.active{display:block;animation:fade .34s ease;}
+.slide::-webkit-scrollbar{width:9px;}.slide::-webkit-scrollbar-thumb{background:var(--border2);border-radius:5px;}.slide::-webkit-scrollbar-track{background:transparent;}
+@keyframes fade{from{opacity:0;transform:translateX(16px);}to{opacity:1;transform:translateX(0);}}
+.kicker{font-family:'Fira Code',monospace;font-size:.78rem;letter-spacing:3px;color:var(--dim);text-transform:uppercase;margin-bottom:12px;}
+h1{font-size:clamp(2rem,4.2vw,3.1rem);font-weight:900;line-height:1.12;color:#fff;}
+h2{font-size:clamp(1.4rem,2.8vw,2rem);font-weight:800;color:#fff;line-height:1.2;border-bottom:2px solid var(--border2);padding-bottom:10px;margin-bottom:14px;}
+h3{font-size:1.1rem;color:var(--cyan);margin:4px 0 6px;font-weight:600;}
+p{font-size:1.1rem;line-height:1.65;color:var(--text);}
+.lead{font-size:1.25rem;color:var(--dim);margin-top:14px;max-width:62ch;}
+.gc{color:var(--cyan);}.gp{color:var(--purple);}.gg{color:var(--green);}.gr{color:var(--red);}.gy{color:var(--gold);}
+code{font-family:'Fira Code',monospace;color:var(--cyan);background:rgba(0,212,255,.08);padding:1px 6px;border-radius:4px;font-size:.9em;}
+.title-wrap{display:flex;flex-direction:column;justify-content:flex-start;}
+.ttags{display:flex;gap:8px;margin-top:20px;flex-wrap:wrap;}
+.ttag{font-family:'Fira Code',monospace;font-size:.8rem;padding:4px 12px;border:1px solid var(--border2);color:var(--dim);border-radius:20px;}
+.step{display:inline-block;font-family:'Fira Code',monospace;font-size:.82rem;padding:3px 12px;border-radius:16px;margin-bottom:10px;color:var(--green);border:1px solid var(--green);background:rgba(0,255,136,.07);}
+.fig{background:var(--s1);border:1px solid var(--border);border-radius:12px;padding:12px;margin:12px 0;}
+.fig svg{width:100%;height:auto;max-width:700px;display:block;margin:0 auto;}
+.figcap{text-align:center;color:var(--dim);font-size:.82rem;margin-top:6px;font-family:'Fira Code',monospace;}
+pre{background:#010306 !important;border:1px solid var(--border);border-right:3px solid var(--green);border-radius:8px;margin:10px 0;direction:ltr;text-align:left;overflow:auto;}
+pre code{background:none !important;padding:14px 18px;font-size:.92rem;line-height:1.55;display:block;}
+.api{background:rgba(0,212,255,.04);border:1px solid var(--border);border-right:3px solid var(--cyan);border-radius:10px;padding:13px 18px;margin-top:12px;}
+.api h4{font-family:'Fira Code',monospace;font-size:.82rem;color:var(--cyan);letter-spacing:1px;margin-bottom:8px;}
+.api ul{margin:0 18px;}.api li{font-size:1rem;margin:5px 0;line-height:1.5;}
+.goal{background:rgba(0,255,136,.04);border:1px solid var(--border);border-right:3px solid var(--green);border-radius:10px;padding:13px 18px;margin-top:12px;}
+.goal h4{font-family:'Fira Code',monospace;font-size:.82rem;color:var(--green);letter-spacing:1px;margin-bottom:8px;}
+.goal p{font-size:1rem;margin:5px 0;line-height:1.55;}.goal b{color:#fff;}
+.exp-btn{margin-top:12px;background:none;border:1px solid var(--gold);color:var(--gold);font-family:'Fira Code',monospace;font-size:.9rem;padding:8px 18px;border-radius:8px;cursor:pointer;transition:all .18s;}
+.exp-btn:hover{background:rgba(255,170,0,.1);}
+.exp{max-height:0;overflow:hidden;transition:max-height .5s ease;}
+.exp.open{max-height:1400px;}
+.exp-inner{padding-top:12px;}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px;}
+.card{background:var(--s1);border:1px solid var(--border);border-radius:12px;padding:14px 16px;position:relative;overflow:hidden;}
+.card::before{content:'';position:absolute;top:0;right:0;width:4px;height:100%;background:var(--cyan);}
+.card.p::before{background:var(--purple);}.card.g::before{background:var(--green);}.card.y::before{background:var(--gold);}.card.r::before{background:var(--red);}
+.note{color:var(--dim);font-size:.98rem;border-right:3px solid var(--border2);padding-right:14px;margin-top:12px;}
+.stop{border:2px solid var(--gold);background:rgba(255,170,0,.05);border-radius:14px;padding:18px 22px;margin-top:16px;position:relative;}
+.stop::before{content:'⏸ תחנת עצירה';position:absolute;top:-13px;right:20px;background:var(--bg);color:var(--gold);font-family:'Fira Code',monospace;font-size:.82rem;padding:0 10px;letter-spacing:2px;}
+.q{background:var(--s1);border:1px solid var(--border);border-radius:12px;padding:18px;margin-top:14px;}
+.opt{background:var(--s2);border:1px solid var(--border);border-radius:9px;padding:11px 15px;margin:8px 0;cursor:pointer;transition:all .16s;font-size:1.04rem;display:flex;gap:10px;align-items:center;}
+.opt:hover{border-color:var(--cyan);}
+.opt.correct{border-color:var(--green);background:rgba(0,255,136,.08);color:#fff;}
+.opt.wrong{border-color:var(--red);background:rgba(255,34,85,.08);color:var(--red);}
+.opt.lock{pointer-events:none;}
+.ql{font-family:'Fira Code',monospace;color:var(--cyan);background:rgba(0,212,255,.1);width:26px;height:26px;border-radius:5px;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+.qfb{margin-top:12px;padding:12px 16px;border-radius:8px;display:none;font-size:1.02rem;}
+.qfb.show{display:block;}
+.qfb.ok{border:1px solid var(--green);background:rgba(0,255,136,.06);color:var(--green);}
+.qfb.no{border:1px solid var(--red);background:rgba(255,34,85,.06);color:var(--red);}
+nav{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);z-index:50;display:flex;align-items:center;gap:16px;background:rgba(7,9,15,.96);border:1px solid var(--border);border-radius:40px;padding:8px 18px;backdrop-filter:blur(16px);}
+.nb{background:none;border:1px solid var(--border2);color:var(--text);cursor:pointer;font-family:'Fira Code',monospace;font-size:.95rem;padding:8px 20px;border-radius:24px;transition:all .18s;}
+.nb:hover:not(:disabled){border-color:var(--cyan);color:var(--cyan);}.nb:disabled{opacity:.3;cursor:default;}
+.sc{font-family:'Fira Code',monospace;font-size:.92rem;color:var(--dim);min-width:94px;text-align:center;}
+.dots{position:fixed;bottom:24px;right:24px;z-index:50;display:flex;gap:7px;}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--border2);cursor:pointer;transition:all .18s;}.dot.on{background:var(--cyan);transform:scale(1.3);}
+.kbhint{position:fixed;bottom:26px;left:24px;z-index:50;font-family:'Fira Code',monospace;font-size:.72rem;color:var(--dim2);}
+@media(max-width:760px){.slide{padding:36px 20px 92px;}.cards{grid-template-columns:1fr;}.dots{display:none;}.kbhint{display:none;}}
+</style>
+</head>
+<body>
+<div class="pbar" id="pbar"></div>
+<div class="deck" id="deck">
+
+<!-- S1 -->
+<section class="slide active">
+  <div class="title-wrap">
+    <div class="kicker">// שיעור 3 · WINDOWS API · מגמת סייבר · י"ב</div>
+    <h1>יישום — <span class="gg">WinRecon</span></h1>
+    <p class="lead">נבנה כלי recon ב-Python שאוסף מידע מהמערכת דרך WinAPI ושומר ל-JSON "כאילו beacon" — ואז נזהה תוקף שמשתמש באותם APIs.</p>
+    <div class="fig">
+      <svg viewBox="0 0 720 170" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="WinRecon אוסף ארבעה סוגי מידע, מרכיב ל-JSON ושולח כמו beacon">
+        <g font-family="monospace" font-size="12" direction="ltr" text-anchor="middle">
+          <rect x="24" y="16" width="150" height="26" rx="5" fill="none" stroke="#243050"/><text x="99" y="33" fill="#c0d0e8">system info</text>
+          <rect x="24" y="50" width="150" height="26" rx="5" fill="none" stroke="#243050"/><text x="99" y="67" fill="#c0d0e8">processes</text>
+          <rect x="24" y="84" width="150" height="26" rx="5" fill="none" stroke="#243050"/><text x="99" y="101" fill="#c0d0e8">clipboard</text>
+          <rect x="24" y="118" width="150" height="26" rx="5" fill="none" stroke="#243050"/><text x="99" y="135" fill="#c0d0e8">active window</text>
+          <rect x="250" y="55" width="150" height="60" rx="8" fill="rgba(0,255,136,.07)" stroke="#00ff88"/><text x="325" y="90" fill="#00ff88">WinRecon</text>
+          <rect x="460" y="60" width="140" height="50" rx="8" fill="rgba(0,212,255,.06)" stroke="#00d4ff"/><text x="530" y="82" fill="#00d4ff">winrecon.json</text><text x="530" y="99" fill="#4a6076" font-size="11">beacon</text>
+          <rect x="628" y="68" width="64" height="34" rx="6" fill="rgba(255,34,85,.06)" stroke="#ff2255"/><text x="660" y="90" fill="#ff2255">C2</text>
+          <g stroke="#243050"><line x1="174" y1="29" x2="250" y2="70"/><line x1="174" y1="63" x2="250" y2="80"/><line x1="174" y1="97" x2="250" y2="92"/><line x1="174" y1="131" x2="250" y2="102"/></g>
+          <line x1="400" y1="85" x2="460" y2="85" stroke="#4a6076"/><line x1="600" y1="85" x2="628" y2="85" stroke="#ff2255" stroke-dasharray="4 3"/>
+        </g>
+      </svg>
+      <div class="figcap">אוסף → מרכיב ל-JSON → "beacon" (כמו נוזקה)</div>
+    </div>
+    <div class="stop"><p>ארבע אבני בניין → הרכבה ל-JSON → רכיב הגנתי. <strong>כלל זהב:</strong> כל handle שנפתח — נסגר.</p></div>
+  </div>
+</section>
+
+<!-- S1b what is WinRecon -->
+<section class="slide">
+  <h2>מה זה <span class="gg">WinRecon</span>?</h2>
+  <p>תוכנית קטנה ב-Python שאתם בונים בעצמכם. <strong>Recon</strong> (<em>reconnaissance</em>) = סיור, איסוף מידע מקדים — בדיוק הדבר הראשון שכל נוזקה עושה כשהיא נוחתת על מחשב: "איפה נחתתי? מי המשתמש? מה רץ כאן?"</p>
+  <div class="cards">
+    <div class="card"><h3>מה הכלי אוסף (דרך WinAPI)</h3><p>שם מחשב ומשתמש · האם Admin · רשימת תהליכים · תוכן ה-clipboard · החלון הפעיל.</p></div>
+    <div class="card g"><h3>ואז אורז ל-JSON</h3><p>מסדר הכול לקובץ אחד — בדיוק כמו "beacon" שנוזקה הייתה שולחת לתוקף.</p></div>
+  </div>
+  <div class="stop" style="border-color:var(--green);background:rgba(0,255,136,.05);">
+    <h3 class="gg">הפואנטה הכפולה</h3>
+    <p>מצד אחד מבינים איך תוקף חושב ואיזה מידע הוא אוסף; מצד שני מוסיפים <strong>רכיב הגנתי</strong> שמזהה בדיוק את זה (קישור חשוד ב-clipboard, תהליך ממקום חריג). אותו כלי — גם ללימוד ההתקפה וגם לזיהוי שלה.</p>
+  </div>
+  <p class="note">בקצרה: כלי ריגול קטן ולגיטימי שבונים כדי להבין מבפנים איך WinAPI, תהליכים ו-handles עובדים — ואיך תוקף ומגן משתמשים באותם כלים.</p>
+</section>
+
+<!-- S2 -->
+<section class="slide">
+  <span class="step">אבן בניין 1</span>
+  <h2>System Info</h2>
+  <div class="fig">
+    <svg viewBox="0 0 720 100" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="ארבע קריאות מחזירות שם מחשב, משתמש, PID ומצב Admin">
+      <g font-family="monospace" font-size="12" direction="ltr" text-anchor="start">
+        <text x="30" y="30" fill="#00d4ff">GetComputerName()</text><text x="330" y="30" fill="#4a6076">→ 'ZVI-PC'</text>
+        <text x="30" y="54" fill="#00d4ff">GetUserName()</text><text x="330" y="54" fill="#4a6076">→ 'zvi'</text>
+        <text x="30" y="78" fill="#00d4ff">IsUserAnAdmin()</text><text x="330" y="78" fill="#4a6076">→ False</text>
+      </g>
+    </svg>
+    <div class="figcap">זהות בסיסית של המכונה — שלב ה-recon הראשון</div>
+  </div>
+<pre><code class="language-python">import ctypes, os, win32api
+print('Computer:', win32api.GetComputerName())
+print('User:', win32api.GetUserName())
+print('PID:', os.getpid())
+print('Admin:', bool(ctypes.windll.shell32.IsUserAnAdmin()))</code></pre>
+  <div class="api"><h4>🔎 איך ה-API עובד</h4><ul>
+    <li><code>GetComputerName()</code> / <code>GetUserName()</code> — עטיפות pywin32 שמחזירות שם מחשב ושם משתמש.</li>
+    <li><code>os.getpid()</code> — מזהה התהליך הנוכחי (פייתון, לא WinAPI).</li>
+    <li><code>shell32.IsUserAnAdmin()</code> — מחזירה האם התהליך רץ בהרשאות Administrator.</li>
+  </ul></div>
+  <div class="goal"><h4>🎯 מטרת הקוד · מה מנסה · מה קורה בפועל</h4>
+    <p><b>המטרה:</b> לאסוף את הזהות הבסיסית של המכונה (recon ראשוני).</p>
+    <p><b>מה מנסה לעשות:</b> קורא לארבע קריאות — שם מחשב, שם משתמש, PID, ומצב Admin.</p>
+    <p><b>מה קורה בפועל:</b> מדפיס את ארבעת הערכים; <code>IsUserAnAdmin</code> יחזיר True רק אם התהליך רץ בהרשאות מנהל.</p>
+  </div>
+</section>
+
+<!-- S3 -->
+<section class="slide">
+  <span class="step">אבן בניין 2</span>
+  <h2>מניית תהליכים <span class="gr">— handle hygiene</span></h2>
+  <div class="fig">
+    <svg viewBox="0 0 720 100" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="לכל PID פותחים handle, שולפים שם, וסוגרים את ה-handle">
+      <g font-family="monospace" font-size="12" direction="ltr" text-anchor="middle">
+        <rect x="24" y="34" width="130" height="34" rx="6" fill="none" stroke="#9966ff"/><text x="89" y="55" fill="#9966ff">EnumProcesses</text>
+        <text x="164" y="55" fill="#4a6076">→</text>
+        <rect x="182" y="34" width="130" height="34" rx="6" fill="rgba(0,212,255,.06)" stroke="#00d4ff"/><text x="247" y="55" fill="#00d4ff">OpenProcess</text>
+        <text x="322" y="55" fill="#4a6076">→</text>
+        <rect x="340" y="34" width="150" height="34" rx="6" fill="none" stroke="#243050"/><text x="415" y="55" fill="#c0d0e8">GetModuleBaseName</text>
+        <text x="500" y="55" fill="#4a6076">→</text>
+        <rect x="518" y="34" width="130" height="34" rx="6" fill="rgba(255,34,85,.06)" stroke="#ff2255"/><text x="583" y="55" fill="#ff2255">CloseHandle</text>
+      </g>
+    </svg>
+    <div class="figcap">פותחים handle לכל תהליך — וחייבים לסגור</div>
+  </div>
+<pre><code class="language-python">import win32process, win32api, win32con
+
+for pid in win32process.EnumProcesses():
+    try:
+        h = win32api.OpenProcess(
+            win32con.PROCESS_QUERY_INFORMATION | win32con.PROCESS_VM_READ,
+            False, pid)
+        try:
+            print(pid, win32process.GetModuleBaseName(h, 0))
+        finally:
+            win32api.CloseHandle(h)
+    except Exception:
+        pass  # תהליכים מוגנים → Access Denied</code></pre>
+  <div class="api"><h4>🔎 איך ה-API עובד</h4><ul>
+    <li><code>EnumProcesses()</code> — מחזירה רשימת כל ה-PIDs במערכת.</li>
+    <li><code>OpenProcess(access, inherit, pid)</code> — פותחת <strong>handle</strong> לתהליך; ה-access flags קובעים מה מותר.</li>
+    <li><code>GetModuleBaseName(h, 0)</code> — שם קובץ ה-exe. <code>CloseHandle(h)</code> ב-<code>finally</code> = חובה.</li>
+  </ul></div>
+  <div class="goal"><h4>🎯 מטרת הקוד · מה מנסה · מה קורה בפועל</h4>
+    <p><b>המטרה:</b> לקבל את רשימת כל התהליכים עם שמותיהם.</p>
+    <p><b>מה מנסה לעשות:</b> לכל PID — פותח handle, שולף את שם ה-exe, וסוגר את ה-handle.</p>
+    <p><b>מה קורה בפועל:</b> מדפיס PID+שם לכל תהליך נגיש. תהליכים מוגנים זורקים <code>Access Denied</code> שנתפס ב-<code>except</code>, וכל handle נסגר ב-<code>finally</code>.</p>
+  </div>
+</section>
+
+<!-- S4 -->
+<section class="slide">
+  <span class="step">אבן בניין 3</span>
+  <h2>Clipboard <span class="gc">— pywin32 מנצח</span></h2>
+  <div class="fig">
+    <svg viewBox="0 0 720 96" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="פתיחת clipboard, בדיקת פורמט, שליפת הטקסט וסגירה">
+      <g font-family="monospace" font-size="12" direction="ltr" text-anchor="middle">
+        <rect x="30" y="30" width="120" height="36" rx="6" fill="none" stroke="#ffaa00"/><text x="90" y="52" fill="#ffaa00">OpenClipboard</text>
+        <text x="160" y="52" fill="#4a6076">→</text>
+        <rect x="180" y="30" width="190" height="36" rx="6" fill="none" stroke="#243050"/><text x="275" y="52" fill="#c0d0e8">GetClipboardData(13)</text>
+        <text x="380" y="52" fill="#4a6076">→</text>
+        <rect x="400" y="30" width="170" height="36" rx="6" fill="rgba(0,212,255,.06)" stroke="#00d4ff"/><text x="485" y="52" fill="#00d4ff">'http://evil...'</text>
+        <text x="580" y="52" fill="#4a6076">→</text>
+        <rect x="596" y="30" width="100" height="36" rx="6" fill="none" stroke="#ffaa00"/><text x="646" y="52" fill="#ffaa00">Close</text>
+      </g>
+    </svg>
+    <div class="figcap">שלוש שורות — לעומת ריקוד GlobalLock הגולמי</div>
+  </div>
+<pre><code class="language-python">import win32clipboard as cb
+cb.OpenClipboard()
+try:
+    text = cb.GetClipboardData(cb.CF_UNICODETEXT) if cb.IsClipboardFormatAvailable(cb.CF_UNICODETEXT) else ''
+finally:
+    cb.CloseClipboard()</code></pre>
+  <div class="api"><h4>🔎 איך ה-API עובד</h4><ul>
+    <li><code>OpenClipboard()</code> — "נועל" את ה-clipboard; חייב <code>CloseClipboard()</code> ב-<code>finally</code>.</li>
+    <li><code>IsClipboardFormatAvailable(CF_UNICODETEXT)</code> — בודקת שיש טקסט Unicode לפני שליפה.</li>
+    <li><code>GetClipboardData(CF_UNICODETEXT)</code> — מחזירה את הטקסט (<code>CF_UNICODETEXT</code> = 13).</li>
+  </ul></div>
+  <div class="goal"><h4>🎯 מטרת הקוד · מה מנסה · מה קורה בפועל</h4>
+    <p><b>המטרה:</b> לקרוא את תוכן ה-clipboard הנוכחי.</p>
+    <p><b>מה מנסה לעשות:</b> פותח clipboard, בודק שיש טקסט Unicode, שולף אותו, וסוגר.</p>
+    <p><b>מה קורה בפועל:</b> <code>text</code> מכיל את מה שמועתק כרגע (או מחרוזת ריקה); ה-<code>finally</code> מבטיח ש-<code>CloseClipboard</code> תמיד רץ.</p>
+  </div>
+</section>
+
+<!-- S5 -->
+<section class="slide">
+  <span class="step">אבן בניין 4</span>
+  <h2>חלון פעיל</h2>
+  <div class="fig">
+    <svg viewBox="0 0 720 110" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="GetForegroundWindow מחזיר HWND ו-GetWindowText את הכותרת">
+      <rect x="230" y="20" width="260" height="70" rx="8" fill="#0b0e18" stroke="#00d4ff"/>
+      <rect x="230" y="20" width="260" height="24" rx="8" fill="rgba(0,212,255,.1)"/>
+      <text x="360" y="37" text-anchor="middle" font-family="monospace" font-size="12" direction="ltr" fill="#00d4ff">Untitled - Notepad</text>
+      <text x="360" y="72" text-anchor="middle" font-family="Heebo" font-size="12" fill="#4a6076">החלון שבפוקוס</text>
+      <text x="150" y="37" text-anchor="end" font-family="monospace" font-size="11" direction="ltr" fill="#9966ff">GetForegroundWindow → HWND</text>
+      <text x="570" y="37" font-family="monospace" font-size="11" direction="ltr" fill="#00ff88">GetWindowText → title</text>
+    </svg>
+    <div class="figcap">בסיס ל-time-tracker ול-clipboard-stealer עם הקשר</div>
+  </div>
+<pre><code class="language-python">import win32gui
+hwnd = win32gui.GetForegroundWindow()
+print('Active:', win32gui.GetWindowText(hwnd))</code></pre>
+  <div class="api"><h4>🔎 איך ה-API עובד</h4><ul>
+    <li><code>GetForegroundWindow()</code> — מחזירה <strong>HWND</strong> (handle לחלון) של החלון שבפוקוס.</li>
+    <li><code>GetWindowText(hwnd)</code> — שולפת את כותרת החלון לפי ה-HWND.</li>
+  </ul></div>
+  <div class="goal"><h4>🎯 מטרת הקוד · מה מנסה · מה קורה בפועל</h4>
+    <p><b>המטרה:</b> לדעת באיזה חלון המשתמש עובד כרגע.</p>
+    <p><b>מה מנסה לעשות:</b> מקבל HWND של החלון הפעיל, ושולף את כותרתו.</p>
+    <p><b>מה קורה בפועל:</b> מודפסת כותרת החלון הפעיל, והיא משתנה בכל פעם שעוברים חלון.</p>
+  </div>
+</section>
+
+<!-- S6 -->
+<section class="slide">
+  <span class="step">אבן בניין 5</span>
+  <h2>הרכבה ל-JSON <span class="gr">("beacon")</span></h2>
+  <div class="fig">
+    <svg viewBox="0 0 720 110" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="כל השדות נארזים ל-dict ונשמרים לקובץ winrecon.json">
+      <g font-family="monospace" font-size="12" direction="ltr" text-anchor="middle">
+        <rect x="60" y="22" width="260" height="66" rx="8" fill="none" stroke="#243050"/>
+        <text x="190" y="42" fill="#c0d0e8">{ timestamp, computer,</text>
+        <text x="190" y="62" fill="#c0d0e8">user, active_window,</text>
+        <text x="190" y="82" fill="#c0d0e8">clipboard, processes }</text>
+        <text x="350" y="60" fill="#4a6076">→ json.dump →</text>
+        <rect x="470" y="30" width="180" height="50" rx="8" fill="rgba(0,212,255,.06)" stroke="#00d4ff"/><text x="560" y="60" fill="#00d4ff">winrecon.json</text>
+      </g>
+    </svg>
+    <div class="figcap">dict אחד עם timestamp → קובץ</div>
+  </div>
+<pre><code class="language-python">import json, datetime, win32api, win32gui
+
+report = {
+    'timestamp': datetime.datetime.now().isoformat(),
+    'computer': win32api.GetComputerName(),
+    'user': win32api.GetUserName(),
+    'active_window': win32gui.GetWindowText(win32gui.GetForegroundWindow()),
+}
+with open('winrecon.json', 'w', encoding='utf-8') as f:
+    json.dump(report, f, ensure_ascii=False, indent=2)</code></pre>
+  <div class="api"><h4>🔎 מה הקוד עושה</h4><ul>
+    <li>אוסף את פלטי ה-WinAPI ל-dict אחד עם חותמת זמן.</li>
+    <li><code>json.dump(..., ensure_ascii=False)</code> — שומר עברית כתווים אמיתיים, לא <code>\uXXXX</code>.</li>
+  </ul></div>
+  <div class="goal"><h4>🎯 מטרת הקוד · מה מנסה · מה קורה בפועל</h4>
+    <p><b>המטרה:</b> לארוז את כל המידע לדוח אחד שאפשר לשמור או לשלוח.</p>
+    <p><b>מה מנסה לעשות:</b> בונה dict עם timestamp וכל השדות, ושומר אותו לקובץ.</p>
+    <p><b>מה קורה בפועל:</b> נוצר <code>winrecon.json</code> קריא, עם עברית תקינה הודות ל-<code>ensure_ascii=False</code> ו-<code>encoding='utf-8'</code>.</p>
+  </div>
+</section>
+
+<!-- S7 -->
+<section class="slide">
+  <h2>הרכיב ה<span class="gr">הגנתי</span></h2>
+  <p>אותו כלי — עכשיו בצד המגן: גלאי פישינג פשוט + זיהוי IOCs בעץ תהליכים.</p>
+  <div class="fig">
+    <svg viewBox="0 0 720 230" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="עץ תהליכים עם שני תהליכים חשודים מסומנים באדום">
+      <rect x="8" y="8" width="704" height="214" rx="10" fill="#07090f" stroke="#243050"/>
+      <rect x="8" y="8" width="704" height="36" rx="10" fill="#0b0e18"/>
+      <text x="694" y="31" text-anchor="end" font-family="Heebo" font-size="14" fill="#c0d0e8">⚠ עץ תהליכים חשוד</text>
+      <g direction="ltr" text-anchor="start" xml:space="preserve" font-family="'Fira Code',monospace" font-size="14">
+        <text x="26" y="74" fill="#9966ff">services.exe (720)</text>
+        <text x="26" y="100" fill="#ff2255">  └─ svchost.exe (4892)        [!] Path: C:\Temp\</text>
+        <text x="26" y="134" fill="#00d4ff">explorer.exe (2048)</text>
+        <text x="26" y="160" fill="#c0d0e8">  └─ WINWORD.exe (3400)</text>
+        <text x="26" y="186" fill="#ff2255">     └─ cmd.exe (4100)          [!] spawned by Word macro</text>
+        <text x="26" y="212" fill="#ff2255">        └─ powershell.exe (4200)   [!] encoded command</text>
+      </g>
+    </svg>
+    <div class="figcap">האדומים = IOCs: נתיב חריג והורה לא-צפוי</div>
+  </div>
+<pre><code class="language-python">clip = report.get('clipboard', '') or ''
+if 'http://' in clip.lower() or 'https://' in clip.lower():
+    print('PHISHING ALERT!')</code></pre>
+  <div class="goal"><h4>🎯 מטרת הקוד · מה מנסה · מה קורה בפועל</h4>
+    <p><b>המטרה:</b> להפוך את הכלי לכיוון הגנתי — לזהות תוכן חשוד שנאסף.</p>
+    <p><b>מה מנסה לעשות:</b> בודק אם ה-clipboard שנקרא מכיל קישור מלא.</p>
+    <p><b>מה קורה בפועל:</b> אם כן — מדפיס <code>PHISHING ALERT!</code>. הבדיקה על <code>http://</code>/<code>https://</code> שלם (אחרי <code>.lower()</code>) מונעת false positive מכל "http" בתוך מילה.</p>
+  </div>
+</section>
+
+<!-- S8 -->
+<section class="slide">
+  <h2>בדיקת הבנה + <span class="gy">CTF</span></h2>
+  <div class="fig">
+    <svg viewBox="0 0 720 96" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="בלי CloseHandle מספר ה-handles הפתוחים גדל ומצטבר">
+      <g font-family="monospace" font-size="12" direction="ltr" text-anchor="middle">
+        <text x="360" y="20" fill="#4a6076">open handles over time (no CloseHandle)</text>
+        <rect x="120" y="60" width="26" height="18" fill="#ff2255" opacity="0.4"/>
+        <rect x="180" y="50" width="26" height="28" fill="#ff2255" opacity="0.55"/>
+        <rect x="240" y="40" width="26" height="38" fill="#ff2255" opacity="0.7"/>
+        <rect x="300" y="30" width="26" height="48" fill="#ff2255" opacity="0.85"/>
+        <rect x="360" y="40" width="26" height="38" fill="#ff2255" opacity="0.7"/>
+        <rect x="420" y="30" width="26" height="48" fill="#ff2255" opacity="0.85"/>
+        <rect x="480" y="22" width="26" height="56" fill="#ff2255"/>
+        <line x1="110" y1="80" x2="560" y2="80" stroke="#243050"/>
+      </g>
+    </svg>
+    <div class="figcap">handle leak — מצטבר עד שהתהליך מסתיים</div>
+  </div>
+  <p>בקוד מניית התהליכים הסרת את שורת ה-<code>CloseHandle</code>. מה יקרה כשתריץ על מערכת עם אלפי תהליכים?</p>
+  <div class="q" id="quiz">
+    <div class="opt" onclick="pick(this,false)"><span class="ql">א</span> פייתון סוגר את ה-handles לבד בסוף הלולאה, כך שאין שום בעיה</div>
+    <div class="opt" onclick="pick(this,true)"><span class="ql">ב</span> נוצר handle leak מצטבר — אלפי handles נשארים פתוחים עד סיום התהליך</div>
+    <div class="opt" onclick="pick(this,false)"><span class="ql">ג</span> הסריקה תיעצר מיד בשגיאת Access Denied כבר על התהליך הראשון</div>
+    <div class="opt" onclick="pick(this,false)"><span class="ql">ד</span> התהליכים שנסרקו יסתיימו בכוח ברגע שה-handle שלהם לא נסגר</div>
+    <div class="qfb" id="qfb"></div>
+  </div>
+  <div class="stop" style="border-color:var(--cyan);background:rgba(0,212,255,.04);"><h3 class="gc">הבא בתור</h3><p>בשקף האחרון: <strong>CTF — ציד התהליך הזדוני</strong> בעץ תהליכים אמיתי, ואז הגנה בעל-פה.</p></div>
+</section>
+
+<!-- S9 CTF -->
+<section class="slide">
+  <h2>CTF — <span class="gy">ציד התהליך הזדוני</span></h2>
+  <p>לפניכם עץ תהליכים ממכונה אמיתית. הפעם <strong>בלי סימונים</strong> — זהו בעצמכם את החשודים ונמקו לפי IOCs.</p>
+  <div class="fig">
+    <svg viewBox="0 0 720 338" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="עץ תהליכים לא מסומן לניתוח CTF">
+      <rect x="8" y="8" width="704" height="322" rx="10" fill="#07090f" stroke="#243050"/>
+      <rect x="8" y="8" width="704" height="36" rx="10" fill="#0b0e18"/>
+      <text x="694" y="31" text-anchor="end" font-family="Heebo" font-size="14" fill="#c0d0e8">Process Explorer — snapshot</text>
+      <g direction="ltr" text-anchor="start" xml:space="preserve" font-family="'Fira Code',monospace" font-size="13">
+        <text x="24" y="70" fill="#5a7ca0">System (4)</text>
+        <text x="24" y="90" fill="#5a7ca0">└─ smss.exe (348)</text>
+        <text x="24" y="110" fill="#5a7ca0">   └─ csrss.exe (512)</text>
+        <text x="24" y="130" fill="#5a7ca0">   └─ winlogon.exe (620)</text>
+        <text x="24" y="150" fill="#5a7ca0">      └─ services.exe (720)</text>
+        <text x="24" y="170" fill="#5a7ca0">         ├─ svchost.exe (1024)       <tspan fill="#4a6076">C:\Windows\System32\</tspan></text>
+        <text x="24" y="190" fill="#5a7ca0">         └─ svchost.exe (4892)       <tspan fill="#4a6076">C:\Temp\</tspan></text>
+        <text x="24" y="210" fill="#c0d0e8">      └─ explorer.exe (2048)</text>
+        <text x="24" y="230" fill="#c0d0e8">         ├─ chrome.exe (3100)</text>
+        <text x="24" y="250" fill="#c0d0e8">         ├─ notepad.exe (3200)</text>
+        <text x="24" y="270" fill="#c0d0e8">         └─ WINWORD.exe (3400)</text>
+        <text x="24" y="290" fill="#c0d0e8">            └─ cmd.exe (4100)</text>
+        <text x="24" y="310" fill="#c0d0e8">               └─ powershell.exe (4200)   <tspan fill="#4a6076">-enc ...</tspan></text>
+      </g>
+    </svg>
+    <div class="figcap">עץ תהליכים לניתוח — מי כאן חריג?</div>
+  </div>
+  <div class="cards">
+    <div class="card y"><h3>המשימה</h3><p>1. אילו תהליכים חשודים? (רשמו PID)<br>2. מה ה-IOC בכל אחד?<br>3. מהי שרשרת התקיפה המשוערת?</p></div>
+    <div class="card p"><h3>הגנה בעל-פה</h3><p>למה בחרת בסביבה שבנית בה את WinRecon? איפה ה-handle נסגר ולמה? ומה ה-JSON שלך אומר על המכונה?</p></div>
+  </div>
+  <button class="exp-btn" onclick="toggleExp(this)">🔓 פתרון למורה ▾</button>
+  <div class="exp"><div class="exp-inner">
+    <div class="goal"><h4>פתרון</h4>
+      <p><b>svchost.exe (4892):</b> svchost לגיטימי רץ רק מ-<code>C:\Windows\System32</code>. כאן הנתיב <code>C:\Temp</code> → התחזות (masquerading) = IOC.</p>
+      <p><b>cmd.exe (4100) + powershell.exe (4200):</b> נולדו מ-<code>WINWORD.exe</code>. Word שמוליד shell = מאקרו זדוני; ה-PowerShell רץ עם פקודה מקודדת (<code>-enc</code>) = IOC.</p>
+      <p><b>שרשרת התקיפה:</b> מסמך Word עם מאקרו → <code>cmd</code> → <code>powershell -enc</code> שמוריד/מריץ payload; במקביל svchost מזויף ב-<code>C:\Temp</code> לפרסיסטנטיות. שאר התהליכים (smss, csrss, winlogon, services, chrome, notepad, ו-svchost מ-System32) לגיטימיים.</p>
+    </div>
+  </div></div>
+</section>
+
+</div>
+
+<nav>
+  <button class="nb" id="prev" onclick="go(-1)" disabled>הקודם ▶</button>
+  <span class="sc" id="sc">1 / 10</span>
+  <button class="nb" id="next" onclick="go(1)">◀ הבא</button>
+</nav>
+<div class="dots" id="dots"></div>
+<div class="kbhint">← הבא · → הקודם · רווח = הבא</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script>
+const slides=[...document.querySelectorAll('.slide')];
+const TOTAL=slides.length;
+let cur=0;
+const dotsWrap=document.getElementById('dots');
+slides.forEach((_,i)=>{const d=document.createElement('div');d.className='dot'+(i===0?' on':'');d.onclick=()=>show(i);dotsWrap.appendChild(d);});
+const dots=[...document.querySelectorAll('.dot')];
+function show(n){
+  cur=Math.max(0,Math.min(TOTAL-1,n));
+  slides.forEach((s,i)=>s.classList.toggle('active',i===cur));
+  dots.forEach((d,i)=>d.classList.toggle('on',i===cur));
+  document.getElementById('sc').textContent=(cur+1)+' / '+TOTAL;
+  document.getElementById('next').disabled=(cur===TOTAL-1);
+  document.getElementById('prev').disabled=(cur===0);
+  document.getElementById('pbar').style.width=((cur+1)/TOTAL*100)+'%';
+  slides[cur].scrollTop=0;
+}
+function go(d){show(cur+d);}
+document.addEventListener('keydown',e=>{
+  if(e.key==='ArrowLeft'||e.key===' '){e.preventDefault();go(1);}
+  else if(e.key==='ArrowRight'){e.preventDefault();go(-1);}
+});
+function toggleExp(btn){const box=btn.nextElementSibling;box.classList.toggle('open');btn.textContent=btn.textContent.replace(/[▾▴]/,box.classList.contains('open')?'▴':'▾');}
+function pick(el,ok){
+  const q=document.getElementById('quiz');
+  q.querySelectorAll('.opt').forEach(o=>o.classList.add('lock'));
+  el.classList.add(ok?'correct':'wrong');
+  if(!ok)q.querySelectorAll('.opt').forEach(o=>{if(o.getAttribute('onclick').includes('true'))o.classList.add('correct');});
+  const fb=document.getElementById('qfb');
+  fb.className='qfb show '+(ok?'ok':'no');
+  fb.textContent=ok?'✅ נכון! ה-handles משתחררים רק כשהתהליך מסתיים — בזמן ריצה זה leak שמצטבר.':'❌ לא בדיוק — Windows משחרר בסיום התהליך, אבל בזמן ריצה ה-leak מצטבר ומכביד.';
+}
+show(0);
+if(window.hljs){hljs.highlightAll();}
+</script>
+</body>
+</html>

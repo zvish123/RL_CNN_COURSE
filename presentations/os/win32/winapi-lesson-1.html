@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>שיעור 1 — הדלת ל-OS | WinAPI | מגמת סייבר</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;600;700;900&family=Fira+Code:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#030408; --s1:#07090f; --s2:#0b0e18; --border:#1a2438; --border2:#243050;
+  --cyan:#00d4ff; --red:#ff2255; --green:#00ff88; --gold:#ffaa00; --purple:#9966ff;
+  --text:#c0d0e8; --dim:#4a6076; --dim2:#2a3850;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+html,body{height:100%;}
+body{background:var(--bg);color:var(--text);font-family:'Heebo',sans-serif;overflow:hidden;}
+body::before{content:'';position:fixed;inset:0;z-index:0;pointer-events:none;
+  background-image:linear-gradient(rgba(0,212,255,.016) 1px,transparent 1px),linear-gradient(90deg,rgba(0,212,255,.016) 1px,transparent 1px);background-size:38px 38px;}
+.pbar{position:fixed;top:0;left:0;height:3px;z-index:100;width:0;background:linear-gradient(90deg,var(--purple),var(--cyan));transition:width .35s ease;}
+.deck{position:relative;height:100vh;z-index:1;}
+.slide{position:absolute;inset:0;display:none;flex-direction:column;padding:48px 68px 96px;overflow-y:auto;}
+.slide.active{display:block;animation:fade .34s ease;}
+@keyframes fade{from{opacity:0;transform:translateX(16px);}to{opacity:1;transform:translateX(0);}}
+.kicker{font-family:'Fira Code',monospace;font-size:.78rem;letter-spacing:3px;color:var(--dim);text-transform:uppercase;margin-bottom:12px;}
+h1{font-size:clamp(2rem,4.2vw,3.1rem);font-weight:900;line-height:1.12;color:#fff;}
+h2{font-size:clamp(1.4rem,2.8vw,2rem);font-weight:800;color:#fff;line-height:1.2;border-bottom:2px solid var(--border2);padding-bottom:10px;margin-bottom:14px;}
+h3{font-size:1.1rem;color:var(--cyan);margin:4px 0 6px;font-weight:600;}
+p{font-size:1.1rem;line-height:1.65;color:var(--text);}
+.lead{font-size:1.25rem;color:var(--dim);margin-top:14px;max-width:62ch;}
+.gc{color:var(--cyan);} .gp{color:var(--purple);} .gg{color:var(--green);} .gr{color:var(--red);} .gy{color:var(--gold);}
+code{font-family:'Fira Code',monospace;color:var(--cyan);background:rgba(0,212,255,.08);padding:1px 6px;border-radius:4px;font-size:.9em;}
+.title-wrap{display:flex;flex-direction:column;justify-content:flex-start;}
+.slide::-webkit-scrollbar{width:9px;}
+.slide::-webkit-scrollbar-thumb{background:var(--border2);border-radius:5px;}
+.slide::-webkit-scrollbar-track{background:transparent;}
+.slide{scrollbar-width:thin;scrollbar-color:var(--border2) transparent;}
+.goal{background:rgba(0,255,136,.04);border:1px solid var(--border);border-right:3px solid var(--green);border-radius:10px;padding:13px 18px;margin-top:12px;}
+.goal h4{font-family:'Fira Code',monospace;font-size:.82rem;color:var(--green);letter-spacing:1px;margin-bottom:8px;}
+.goal p{font-size:1rem;margin:5px 0;line-height:1.55;}
+.goal b{color:#fff;}
+.ttags{display:flex;gap:8px;margin-top:20px;flex-wrap:wrap;}
+.ttag{font-family:'Fira Code',monospace;font-size:.8rem;padding:4px 12px;border:1px solid var(--border2);color:var(--dim);border-radius:20px;}
+/* figure */
+.fig{background:var(--s1);border:1px solid var(--border);border-radius:12px;padding:14px;margin-top:14px;}
+.fig svg{width:100%;height:auto;max-width:700px;display:block;margin:0 auto;}
+.figcap{text-align:center;color:var(--dim);font-size:.85rem;margin-top:8px;font-family:'Fira Code',monospace;}
+/* expand */
+.exp-btn{margin-top:14px;background:none;border:1px solid var(--cyan);color:var(--cyan);font-family:'Fira Code',monospace;font-size:.92rem;padding:8px 18px;border-radius:8px;cursor:pointer;transition:all .18s;margin-left:8px;}
+.exp-btn.gloss-btn{border-color:var(--gold);color:var(--gold);}
+.exp-btn:hover{background:rgba(0,212,255,.1);}
+.exp-btn.gloss-btn:hover{background:rgba(255,170,0,.1);}
+.exp{max-height:0;overflow:hidden;transition:max-height .45s ease;}
+.exp.open{max-height:2200px;}
+.exp-inner{padding-top:14px;}
+pre{background:#010306 !important;border:1px solid var(--border);border-right:3px solid var(--cyan);border-radius:8px;margin:10px 0;direction:ltr;text-align:left;overflow:auto;}
+pre code{background:none !important;padding:14px 18px;font-size:.92rem;line-height:1.55;display:block;}
+/* glossary */
+.gloss{background:rgba(255,170,0,.03);border:1px solid var(--border);border-right:3px solid var(--gold);border-radius:10px;padding:14px 20px;}
+.gloss dt{font-weight:700;color:#fff;font-size:1.05rem;margin-top:12px;}
+.gloss dt:first-child{margin-top:0;}
+.gloss dt .en{font-family:'Fira Code',monospace;color:var(--gold);font-size:.82rem;font-weight:400;margin-right:6px;}
+.gloss dd{margin:3px 0 0;color:var(--text);font-size:1rem;line-height:1.55;}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px;}
+.card{background:var(--s1);border:1px solid var(--border);border-radius:12px;padding:14px 16px;position:relative;overflow:hidden;}
+.card::before{content:'';position:absolute;top:0;right:0;width:4px;height:100%;background:var(--cyan);}
+.card.p::before{background:var(--purple);} .card.g::before{background:var(--green);} .card.y::before{background:var(--gold);} .card.r::before{background:var(--red);}
+.note{color:var(--dim);font-size:.98rem;border-right:3px solid var(--border2);padding-right:14px;margin-top:12px;}
+.stop{border:2px solid var(--gold);background:rgba(255,170,0,.05);border-radius:14px;padding:18px 22px;margin-top:16px;position:relative;}
+.stop::before{content:'⏸ תחנת עצירה';position:absolute;top:-13px;right:20px;background:var(--bg);color:var(--gold);font-family:'Fira Code',monospace;font-size:.82rem;padding:0 10px;letter-spacing:2px;}
+.q{background:var(--s1);border:1px solid var(--border);border-radius:12px;padding:18px;margin-top:14px;}
+.opt{background:var(--s2);border:1px solid var(--border);border-radius:9px;padding:11px 15px;margin:8px 0;cursor:pointer;transition:all .16s;font-size:1.04rem;display:flex;gap:10px;align-items:center;}
+.opt:hover{border-color:var(--cyan);}
+.opt.correct{border-color:var(--green);background:rgba(0,255,136,.08);color:#fff;}
+.opt.wrong{border-color:var(--red);background:rgba(255,34,85,.08);color:var(--red);}
+.opt.lock{pointer-events:none;}
+.ql{font-family:'Fira Code',monospace;color:var(--cyan);background:rgba(0,212,255,.1);width:26px;height:26px;border-radius:5px;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+.qfb{margin-top:12px;padding:12px 16px;border-radius:8px;display:none;font-size:1.02rem;}
+.qfb.show{display:block;}
+.qfb.ok{border:1px solid var(--green);background:rgba(0,255,136,.06);color:var(--green);}
+.qfb.no{border:1px solid var(--red);background:rgba(255,34,85,.06);color:var(--red);}
+nav{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);z-index:50;display:flex;align-items:center;gap:16px;background:rgba(7,9,15,.96);border:1px solid var(--border);border-radius:40px;padding:8px 18px;backdrop-filter:blur(16px);}
+.nb{background:none;border:1px solid var(--border2);color:var(--text);cursor:pointer;font-family:'Fira Code',monospace;font-size:.95rem;padding:8px 20px;border-radius:24px;transition:all .18s;}
+.nb:hover:not(:disabled){border-color:var(--cyan);color:var(--cyan);}
+.nb:disabled{opacity:.3;cursor:default;}
+.sc{font-family:'Fira Code',monospace;font-size:.92rem;color:var(--dim);min-width:94px;text-align:center;}
+.dots{position:fixed;bottom:24px;right:24px;z-index:50;display:flex;gap:7px;}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--border2);cursor:pointer;transition:all .18s;}
+.dot.on{background:var(--cyan);transform:scale(1.3);}
+.kbhint{position:fixed;bottom:26px;left:24px;z-index:50;font-family:'Fira Code',monospace;font-size:.72rem;color:var(--dim2);}
+@media(max-width:760px){.slide{padding:36px 20px 92px;}.cards{grid-template-columns:1fr;}.dots{display:none;}.kbhint{display:none;}}
+</style>
+</head>
+<body>
+<div class="pbar" id="pbar"></div>
+<div class="deck" id="deck">
+
+<!-- S1 -->
+<section class="slide active">
+  <div class="title-wrap">
+    <div class="kicker">// שיעור 1 · WINDOWS API · מגמת סייבר · י"ב</div>
+    <h1>השער למערכת ההפעלה — <span class="gc">OS</span></h1>
+    <p class="lead">כל תוכנית — כולל כל נוזקה — חייבת לעבור דרך Windows כדי לגעת במכונה. WinAPI הוא הדלת הזאת.</p>
+    <div class="fig">
+      <svg viewBox="0 0 720 348" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="עץ תהליכים של מכונה נגועה עם תהליכים חשודים מסומנים באדום">
+        <rect x="8" y="8" width="704" height="332" rx="10" fill="#07090f" stroke="#243050"/>
+        <rect x="8" y="8" width="704" height="40" rx="10" fill="#0b0e18"/>
+        <circle cx="30" cy="28" r="6" fill="#ff2255"/><circle cx="50" cy="28" r="6" fill="#ffaa00"/><circle cx="70" cy="28" r="6" fill="#00ff88"/>
+        <text x="694" y="33" text-anchor="end" font-family="Heebo" font-size="15" fill="#c0d0e8">⚠ Process Explorer — מכונה נגועה</text>
+        <g direction="ltr" text-anchor="start" xml:space="preserve" font-family="'Fira Code',monospace" font-size="15">
+          <text x="26" y="84" fill="#9966ff">System (4)</text>
+          <text x="26" y="112" fill="#9966ff">└─ services.exe (720)</text>
+          <text x="26" y="140" fill="#5a7ca0">   ├─ svchost.exe (1024)</text>
+          <text x="26" y="168" fill="#ff2255">   └─ svchost.exe (4892)        [!] Path: C:\Temp\</text>
+          <text x="26" y="202" fill="#00d4ff">└─ explorer.exe (2048)</text>
+          <text x="26" y="230" fill="#00ff88">   ├─ chrome.exe (3100)</text>
+          <text x="26" y="258" fill="#c0d0e8">   └─ WINWORD.exe (3400)</text>
+          <text x="26" y="286" fill="#ff2255">      └─ cmd.exe (4100)          [!] spawned by Word macro</text>
+          <text x="26" y="314" fill="#ff2255">         └─ powershell.exe (4200)   [!] encoded command</text>
+        </g>
+      </svg>
+      <div class="figcap">עץ תהליכים — האדומים חשודים (IOCs)</div>
+    </div>
+    <button class="exp-btn" onclick="toggleExp(this)">🔴 למה האדומים חשודים? ▾</button>
+    <div class="exp"><div class="exp-inner"><dl class="gloss">
+      <dt>svchost.exe (4892) — C:\Temp</dt><dd>svchost אמור לרוץ <em>רק</em> מ-<code>C:\Windows\System32</code>. נתיב <code>C:\Temp</code> = התחזות (masquerading). ה-svchost מ-1024 לגיטימי — ולכן אינו אדום.</dd>
+      <dt>cmd.exe (4100) — נולד מ-Word</dt><dd>ההורה הוא <code>WINWORD</code>. ל-Word אין סיבה לגיטימית לפתוח shell — הורה-ילד כזה = מאקרו זדוני.</dd>
+      <dt>powershell.exe (4200) — encoded</dt><dd>פקודה מקודדת (base64) מסתירה סקריפט זדוני מעין בודקת; שימוש תקין כמעט אף פעם לא צריך זאת.</dd>
+      <dt>העיקרון</dt><dd>הסימון הוא לפי <strong>חריגה</strong> — נתיב לא-תקין, הורה לא-צפוי, או ערפול — לא לפי שם התהליך.</dd>
+    </dl></div></div>
+    <div class="stop" style="border-color:var(--cyan);background:rgba(0,212,255,.04);">
+      <p>איך הקוד של התוקף רץ? איך רשם הקשות? איך שרד אתחול? <strong class="gc">כל פעולה כזו = קריאת WinAPI אחת.</strong></p>
+    </div>
+    <button class="exp-btn" onclick="toggleExp(this)">💡 הצג תשובות ▾</button>
+    <div class="exp"><div class="exp-inner"><dl class="gloss">
+      <dt>איך הקוד של התוקף רץ?</dt><dd>יצירת תהליך חדש או הרצת קוד בתהליך קיים — <code>CreateProcess</code> / <code>CreateRemoteThread</code>.</dd>
+      <dt>איך רשם הקשות?</dt><dd>התקנת hook גלובלי למקלדת — <code>SetWindowsHookEx</code> עם <code>WH_KEYBOARD_LL</code> (keylogger).</dd>
+      <dt>איך שרד אתחול? (persistence)</dt><dd>כתיבה למפתח ההפעלה ברג'יסטרי — <code>RegSetValueEx</code> תחת <code>...\CurrentVersion\Run</code>.</dd>
+      <dt>המשותף לכולן</dt><dd>כל אחת היא <strong>קריאת WinAPI אחת</strong> — זו השפה שנלמד בשיעור.</dd>
+    </dl></div></div>
+    <button class="exp-btn gloss-btn" onclick="toggleExp(this)">📖 מה המושגים האלה? ▾</button>
+    <div class="exp"><div class="exp-inner"><dl class="gloss">
+      <dt>תהליך <span class="en">Process</span></dt><dd>תוכנית שרצה במחשב, עם זיכרון וקוד משלה. לכל תהליך יש מספר מזהה (PID).</dd>
+      <dt>עץ תהליכים <span class="en">Process Tree</span></dt><dd>תצוגה של "מי הריץ את מי" — כל תהליך וה"הורה" (Parent) שהפעיל אותו.</dd>
+      <dt>נוזקה <span class="en">Malware</span></dt><dd>תוכנה זדונית — וירוס, רוגלה, כופרה וכו'.</dd>
+      <dt>סימן לפריצה <span class="en">IOC — Indicator of Compromise</span></dt><dd>פרט חשוד שמעיד על תקיפה: נתיב חריג (svchost מ-C:\Temp), או הורה לא-צפוי (cmd שנולד מ-Word).</dd>
+    </dl></div></div>
+    <div class="ttags"><span class="ttag">Handles</span><span class="ttag">User / Kernel</span><span class="ttag">kernel32 · ntdll</span></div>
+  </div>
+</section>
+
+<!-- S2 -->
+<section class="slide">
+  <h2>WinAPI הוא <span class="gc">הגשר ל-OS</span></h2>
+  <p>כל תוכנית Windows — Chrome, Notepad, נוזקה — מדברת עם מערכת ההפעלה דרך אותו ממשק: אלפי פונקציות שחיות ב-DLLs.</p>
+  <div class="fig">
+    <svg viewBox="0 0 720 260" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="שלוש שכבות: אפליקציות מעל Win32 API מעל מערכת ההפעלה">
+      <rect x="40" y="16" width="640" height="62" rx="10" fill="#07090f" stroke="#243050"/>
+      <text x="360" y="40" text-anchor="middle" font-family="Heebo" font-size="15" fill="#c0d0e8">אפליקציות (Applications)</text>
+      <g font-family="monospace" font-size="13" fill="#00d4ff">
+        <rect x="130" y="50" width="110" height="20" rx="4" fill="none" stroke="#243050"/><text x="185" y="64" text-anchor="middle" fill="#c0d0e8">Chrome</text>
+        <rect x="305" y="50" width="110" height="20" rx="4" fill="none" stroke="#243050"/><text x="360" y="64" text-anchor="middle" fill="#c0d0e8">Notepad</text>
+        <rect x="480" y="50" width="110" height="20" rx="4" fill="none" stroke="#ff2255"/><text x="535" y="64" text-anchor="middle" fill="#ff2255">Malware</text>
+      </g>
+      <text x="360" y="100" text-anchor="middle" font-family="monospace" font-size="18" fill="#4a6076">↓</text>
+      <rect x="40" y="110" width="640" height="54" rx="10" fill="rgba(0,212,255,.06)" stroke="#00d4ff" stroke-width="2"/>
+      <text x="360" y="142" text-anchor="middle" font-family="monospace" font-size="16" fill="#00d4ff">Win32 API — kernel32 · user32 · advapi32 · ntdll</text>
+      <text x="360" y="186" text-anchor="middle" font-family="monospace" font-size="18" fill="#4a6076">↓</text>
+      <rect x="40" y="196" width="640" height="48" rx="10" fill="#0b0e18" stroke="#9966ff"/>
+      <text x="360" y="225" text-anchor="middle" font-family="Heebo" font-size="15" fill="#9966ff">Windows — מערכת ההפעלה (Operating System)</text>
+    </svg>
+    <div class="figcap">דלת אחת שכל התוכניות עוברות דרכה</div>
+  </div>
+  <h3 style="margin-top:14px;">ארבע ה-DLLs המרכזיות</h3>
+  <div class="cards">
+    <div class="card y"><h3>kernel32.dll</h3><p>הליבה ה"שימושית": קבצים, תהליכים, זיכרון ו-handles. כאן רוב הקריאות הבסיסיות.</p></div>
+    <div class="card"><h3>user32.dll</h3><p>כל מה שקשור לממשק: חלונות, הודעות, קלט מקלדת/עכבר, ו-hooks.</p></div>
+    <div class="card g"><h3>advapi32.dll</h3><p>"מתקדם": רג'יסטרי, אבטחה והרשאות, ושירותי Windows (services).</p></div>
+    <div class="card p"><h3>ntdll.dll</h3><p>השכבה הנמוכה ביותר במרחב המשתמש — ממש לפני המעבר לקרנל; דרכה עוברות בסוף כל הקריאות.</p></div>
+  </div>
+  <button class="exp-btn gloss-btn" onclick="toggleExp(this)">📖 מה המושגים האלה? ▾</button>
+  <div class="exp"><div class="exp-inner"><dl class="gloss">
+    <dt>ממשק תכנות <span class="en">API — Application Programming Interface</span></dt><dd>אוסף פונקציות מוכנות שתוכנית "קוראת" להן כדי לבקש שירות מתוכנה אחרת — כמו תפריט הזמנות.</dd>
+    <dt>WinAPI / Win32 API</dt><dd>ה-API הרשמי של Windows: אלפי הפונקציות שדרכן כל תוכנית מדברת עם מערכת ההפעלה.</dd>
+    <dt>מערכת הפעלה <span class="en">Operating System / OS</span></dt><dd>התוכנה שמנהלת את החומרה ואת התוכניות (Windows, Linux, macOS).</dd>
+    <dt>ספרייה דינמית <span class="en">DLL — Dynamic-Link Library</span></dt><dd>קובץ שמכיל פונקציות מוכנות, שתוכניות טוענות ומשתמשות בהן בזמן ריצה.</dd>
+  </dl></div></div>
+</section>
+
+<!-- S3 -->
+<section class="slide">
+  <h2>User mode מול <span class="gp">Kernel mode</span></h2>
+  <p>ל-Windows שני "מצבי ריצה" עם רמות הרשאה שונות. WinAPI הוא הגשר ביניהם.</p>
+  <div class="fig">
+    <svg viewBox="0 0 720 240" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="User mode מול Kernel mode עם מעבר syscall ביניהם">
+      <rect x="30" y="30" width="300" height="150" rx="12" fill="rgba(0,212,255,.05)" stroke="#00d4ff" stroke-width="2"/>
+      <text x="180" y="60" text-anchor="middle" font-family="monospace" font-size="16" fill="#00d4ff">User mode</text>
+      <text x="180" y="92" text-anchor="middle" font-family="Heebo" font-size="14" fill="#c0d0e8">התוכניות שלך</text>
+      <text x="180" y="116" text-anchor="middle" font-family="Heebo" font-size="14" fill="#4a6076">גישה מוגבלת</text>
+      <text x="180" y="150" text-anchor="middle" font-family="Heebo" font-size="12" fill="#4a6076">קריסה כאן ≠ קריסת Windows</text>
+      <rect x="390" y="30" width="300" height="150" rx="12" fill="rgba(255,34,85,.05)" stroke="#ff2255" stroke-width="2"/>
+      <text x="540" y="60" text-anchor="middle" font-family="monospace" font-size="16" fill="#ff2255">Kernel mode</text>
+      <text x="540" y="92" text-anchor="middle" font-family="Heebo" font-size="14" fill="#c0d0e8">ליבת המערכת (Kernel)</text>
+      <text x="540" y="116" text-anchor="middle" font-family="Heebo" font-size="14" fill="#4a6076">גישה מלאה לחומרה</text>
+      <text x="360" y="200" text-anchor="middle" font-family="monospace" font-size="14" fill="#ffaa00">⟵ syscall ⟶</text>
+      <line x1="330" y1="105" x2="390" y2="105" stroke="#ffaa00" stroke-width="2" stroke-dasharray="4 4"/>
+    </svg>
+    <div class="figcap">המעבר בין המצבים נעשה דרך syscall</div>
+  </div>
+  <button class="exp-btn gloss-btn" onclick="toggleExp(this)">📖 מה המושגים האלה? ▾</button>
+  <div class="exp"><div class="exp-inner"><dl class="gloss">
+    <dt>מצב משתמש <span class="en">User mode</span></dt><dd>מצב ריצה עם הרשאות מוגבלות — כל התוכניות הרגילות רצות בו. אם תוכנית קורסת כאן, רק היא נופלת.</dd>
+    <dt>מצב ליבה <span class="en">Kernel mode</span></dt><dd>מצב ריצה עם גישה מלאה לחומרה ולזיכרון — רק ליבת המערכת רצה בו.</dd>
+    <dt>ליבה <span class="en">Kernel</span></dt><dd>החלק המרכזי של מערכת ההפעלה, שמנהל חומרה, זיכרון ותהליכים. ב-Windows הקובץ נקרא ntoskrnl.</dd>
+    <dt>קריאת מערכת <span class="en">syscall — System Call</span></dt><dd>הבקשה שעוברת מ-User mode ל-Kernel mode כשתוכנית צריכה שירות שרק הליבה יכולה לתת.</dd>
+  </dl></div></div>
+</section>
+
+<!-- S4 -->
+<section class="slide">
+  <h2>מחסנית ה-<span class="gy">DLL</span> ומסלול הקריאה</h2>
+  <p>ה-API מפוזר בכמה ספריות מערכת, וקריאה עוברת דרכן שכבה-שכבה עד לחומרה.</p>
+  <div class="fig">
+    <svg viewBox="0 0 720 360" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="מסלול הקריאה מהקוד דרך ה-DLLs אל הקרנל והחומרה">
+      <g font-family="monospace" font-size="15">
+        <rect x="200" y="14" width="320" height="46" rx="8" fill="rgba(0,212,255,.06)" stroke="#00d4ff"/><text x="360" y="42" text-anchor="middle" fill="#00d4ff">קוד האפליקציה</text>
+        <text x="360" y="78" text-anchor="middle" fill="#4a6076" font-size="16">↓ calls</text>
+        <rect x="200" y="86" width="320" height="46" rx="8" fill="rgba(255,170,0,.06)" stroke="#ffaa00"/><text x="360" y="114" text-anchor="middle" fill="#ffaa00">kernel32.dll / user32.dll</text>
+        <text x="360" y="150" text-anchor="middle" fill="#4a6076" font-size="16">↓ syscall</text>
+        <rect x="200" y="158" width="320" height="46" rx="8" fill="rgba(153,102,255,.06)" stroke="#9966ff"/><text x="360" y="186" text-anchor="middle" fill="#9966ff">ntdll.dll</text>
+        <text x="360" y="222" text-anchor="middle" fill="#4a6076" font-size="16">↓ trap</text>
+        <rect x="200" y="230" width="320" height="46" rx="8" fill="rgba(255,34,85,.06)" stroke="#ff2255"/><text x="360" y="258" text-anchor="middle" fill="#ff2255">Kernel (ntoskrnl)</text>
+        <text x="360" y="294" text-anchor="middle" fill="#4a6076" font-size="16">↓</text>
+        <rect x="200" y="302" width="320" height="46" rx="8" fill="rgba(0,255,136,.06)" stroke="#00ff88"/><text x="360" y="330" text-anchor="middle" fill="#00ff88">חומרה / משאבים</text>
+      </g>
+    </svg>
+    <div class="figcap">מהקוד שלך ועד הדיסק/הרשת — שכבה אחרי שכבה</div>
+  </div>
+  <button class="exp-btn gloss-btn" onclick="toggleExp(this)">📖 מה המושגים האלה? ▾</button>
+  <div class="exp"><div class="exp-inner"><dl class="gloss">
+    <dt><span class="en">kernel32.dll</span></dt><dd>ה-DLL של קבצים, תהליכים וזיכרון.</dd>
+    <dt><span class="en">user32.dll</span></dt><dd>חלונות, אירועים וקלט (מקלדת/עכבר).</dd>
+    <dt><span class="en">advapi32.dll</span></dt><dd>רג'יסטרי, אבטחה ו-services.</dd>
+    <dt><span class="en">ntdll.dll</span></dt><dd>ה-DLL הנמוך ביותר, ממש לפני הכניסה לליבה.</dd>
+    <dt>פונקציות A/W <span class="en">ANSI / Wide</span></dt><dd>לכל פונקציה עם טקסט יש שתי גרסאות: A (ANSI — קידוד ישן, מוגבל) ו-W (Wide = Unicode/UTF-16, תומך בכל השפות כולל עברית). בקוד מודרני תמיד W.</dd>
+  </dl></div></div>
+</section>
+
+<!-- S5 -->
+<section class="slide">
+  <h2><span class="gc">Handle</span> = המטבע האוניברסלי</h2>
+  <p>כשתוכנית פותחת קובץ/תהליך/חלון, המערכת לא נותנת לה את האובייקט עצמו — אלא מספר שמייצג אותו.</p>
+  <div class="fig">
+    <svg viewBox="0 0 720 210" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="התוכנית מחזיקה מספר handle, ומערכת ההפעלה מחזיקה את האובייקט עצמו">
+      <rect x="30" y="50" width="250" height="110" rx="12" fill="#07090f" stroke="#00d4ff"/>
+      <text x="155" y="80" text-anchor="middle" font-family="Heebo" font-size="15" fill="#c0d0e8">התוכנית שלך</text>
+      <rect x="95" y="98" width="120" height="40" rx="6" fill="rgba(0,212,255,.1)" stroke="#00d4ff"/>
+      <text x="155" y="124" text-anchor="middle" font-family="monospace" font-size="16" fill="#00d4ff">handle = 4892</text>
+      <text x="360" y="100" text-anchor="middle" font-family="monospace" font-size="13" fill="#4a6076">מצביע אל ⟵</text>
+      <line x1="285" y1="118" x2="435" y2="118" stroke="#4a6076" stroke-width="1.5"/>
+      <rect x="440" y="50" width="250" height="110" rx="12" fill="#07090f" stroke="#9966ff"/>
+      <text x="565" y="80" text-anchor="middle" font-family="Heebo" font-size="15" fill="#9966ff">מערכת ההפעלה</text>
+      <rect x="505" y="98" width="120" height="40" rx="6" fill="rgba(153,102,255,.1)" stroke="#9966ff"/>
+      <text x="565" y="124" text-anchor="middle" font-family="Heebo" font-size="14" fill="#c0d0e8">הקובץ האמיתי</text>
+      <text x="360" y="190" text-anchor="middle" font-family="Heebo" font-size="13" fill="#4a6076">אתה מחזיק מספר · המערכת מחזיקה את האובייקט (כמו מספר תור)</text>
+    </svg>
+    <div class="figcap">Handle = מספר-כרטיס לאובייקט שהמערכת שומרת</div>
+  </div>
+  <button class="exp-btn" onclick="toggleExp(this)">הראה לי קוד — handle לקובץ ▾</button>
+  <div class="exp"><div class="exp-inner">
+<pre><code class="language-python">import win32file, win32con
+
+# פתיחת קובץ — מקבלים handle (מספר שמייצג את הקובץ)
+h = win32file.CreateFile(
+    r'C:\temp\demo.txt',
+    win32con.GENERIC_WRITE,      # גישת כתיבה
+    0,                           # ללא שיתוף
+    None,                        # security
+    win32con.CREATE_ALWAYS,      # צור / דרוס אם קיים
+    0, None)
+
+win32file.WriteFile(h, b'Hello handle!')   # משתמשים ב-handle
+win32file.CloseHandle(h)                   # חובה לסגור!
+</code></pre>
+    <div class="api"><h4>🔎 מחזור החיים של ה-handle</h4><ul>
+      <li><code>CreateFile(...)</code> — פותחת את הקובץ ומחזירה <strong>handle</strong> (<code>h</code>): המספר שמייצג אותו.</li>
+      <li><code>WriteFile(h, ...)</code> — כל פעולה על הקובץ נעשית דרך ה-handle, לא דרך שם הקובץ.</li>
+      <li><code>CloseHandle(h)</code> — משחררת את ה-handle; בלי זה → handle leak.</li>
+      <li>חלון עובד אותו דבר: <code>FindWindow</code> מחזירה <strong>HWND</strong>, ואז פועלים עליו דרך ה-HWND.</li>
+    </ul></div>
+  </div></div>
+  <button class="exp-btn gloss-btn" onclick="toggleExp(this)">📖 מה המושגים האלה? ▾</button>
+  <div class="exp"><div class="exp-inner"><dl class="gloss">
+    <dt>ידית <span class="en">Handle</span></dt><dd>מספר שמייצג אובייקט של המערכת (קובץ, תהליך, חלון, מפתח). לא כתובת זיכרון — מזהה שהמערכת מתרגמת לאובייקט.</dd>
+    <dt><span class="en">HWND · HKEY · HMODULE</span></dt><dd>סוגי handle: חלון (Window), מפתח רג'יסטרי (Key), ו-DLL/EXE טעון (Module).</dd>
+    <dt>דליפת ידיות <span class="en">Handle Leak</span></dt><dd>handle שנפתח ולא נסגר. מצטבר — ועם אלפי דליפות המערכת מתקשה.</dd>
+    <dt><span class="en">CloseHandle</span></dt><dd>הפונקציה שסוגרת handle. <strong>חובה</strong> אחרי כל פתיחה.</dd>
+    <dt><span class="en">INVALID_HANDLE_VALUE</span></dt><dd>ערך מיוחד שמסמן שה-handle לא תקין — כלומר הפעולה נכשלה.</dd>
+  </dl></div></div>
+</section>
+
+<!-- S6 -->
+<section class="slide">
+  <h2>כישלון? <span class="gr">GetLastError</span></h2>
+  <p>כל פונקציית WinAPI שנכשלת מחזירה ערך שמסמן כישלון — ואז שולפים את קוד השגיאה המדויק.</p>
+  <div class="fig">
+    <svg viewBox="0 0 720 180" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="זרימה: קריאה נכשלת מחזירה INVALID ואז GetLastError נותן קוד 2">
+      <g font-family="monospace" font-size="14">
+        <rect x="24" y="66" width="190" height="48" rx="8" fill="rgba(0,212,255,.06)" stroke="#00d4ff"/><text x="119" y="95" text-anchor="middle" fill="#00d4ff">CreateFileW(...)</text>
+        <text x="236" y="95" text-anchor="middle" fill="#4a6076">→</text>
+        <rect x="256" y="66" width="200" height="48" rx="8" fill="rgba(255,34,85,.06)" stroke="#ff2255"/><text x="356" y="89" text-anchor="middle" fill="#ff2255" font-size="12">INVALID_HANDLE_VALUE</text><text x="356" y="106" text-anchor="middle" fill="#4a6076" font-size="11">(הפעולה נכשלה)</text>
+        <text x="476" y="95" text-anchor="middle" fill="#4a6076">→</text>
+        <rect x="496" y="56" width="200" height="68" rx="8" fill="rgba(255,170,0,.06)" stroke="#ffaa00"/><text x="596" y="84" text-anchor="middle" fill="#ffaa00">GetLastError() = 2</text><text x="596" y="106" text-anchor="middle" fill="#c0d0e8" font-size="12">ERROR_FILE_NOT_FOUND</text>
+      </g>
+    </svg>
+    <div class="figcap">כל כישלון משאיר "קוד שגיאה" מדויק לבדיקה</div>
+  </div>
+  <button class="exp-btn gloss-btn" onclick="toggleExp(this)">📖 מה המושגים האלה? ▾</button>
+  <div class="exp"><div class="exp-inner"><dl class="gloss">
+    <dt><span class="en">GetLastError</span></dt><dd>פונקציה שמחזירה את קוד השגיאה האחרון של ה-thread אחרי קריאה שנכשלה (למשל 2 = קובץ לא נמצא).</dd>
+    <dt><span class="en">BOOL</span></dt><dd>טיפוס אמת/שקר של WinAPI. 0 (FALSE) = כישלון, כל ערך אחר = הצלחה.</dd>
+    <dt>חוצץ <span class="en">Buffer</span></dt><dd>אזור זיכרון שמקצים <em>מראש</em> כדי שהפונקציה תמלא בו תוצאה (למשל מחרוזת שם המחשב).</dd>
+    <dt><span class="en">use_last_error=True</span></dt><dd>הגדרה ב-ctypes שבלעדיה <code>get_last_error()</code> לא לוכד נכון את קוד השגיאה.</dd>
+  </dl></div></div>
+  <button class="exp-btn" onclick="toggleExp(this)">הראה לי קוד ▾</button>
+  <div class="exp"><div class="exp-inner">
+<pre><code class="language-python">import ctypes
+from ctypes import wintypes
+
+kernel32 = ctypes.WinDLL('kernel32', use_last_error=True)
+INVALID_HANDLE_VALUE = ctypes.c_void_p(-1).value
+kernel32.CreateFileW.restype = wintypes.HANDLE
+
+h = kernel32.CreateFileW(r'C:\does_not_exist.txt', 0x80000000, 0, None, 3, 0, None)
+if h == INVALID_HANDLE_VALUE:
+    print('failed. GetLastError =', ctypes.get_last_error())  # 2
+else:
+    kernel32.CloseHandle(h)</code></pre>
+    <div class="api"><h4>🔎 הפרמטרים של CreateFileW (לפי הסדר)</h4><ul>
+      <li><code>r'C:\does_not_exist.txt'</code> — שם/נתיב הקובץ שמנסים לפתוח.</li>
+      <li><code>0x80000000</code> — <code>GENERIC_READ</code>: מבקשים גישת קריאה.</li>
+      <li><code>0</code> — share mode: אין שיתוף (אף תוכנית אחרת לא תוכל לפתוח במקביל).</li>
+      <li><code>None</code> — security attributes: ברירת מחדל.</li>
+      <li><code>3</code> — <code>OPEN_EXISTING</code>: פתח <em>רק</em> אם הקובץ כבר קיים (לכן נכשל כאן).</li>
+      <li><code>0</code> — flags &amp; attributes: רגיל.</li>
+      <li><code>None</code> — template file: לא בשימוש.</li>
+    </ul></div>
+    <div class="goal"><h4>🎯 מטרת הקוד · מה מנסה · מה קורה בפועל</h4>
+      <p><b>המטרה:</b> להדגים טיפול בשגיאות — מה קורה כשקריאת WinAPI נכשלת, ואיך בודקים זאת.</p>
+      <p><b>מה מנסה לעשות:</b> לפתוח את הקובץ <code>C:\does_not_exist.txt</code> במצב "פתח קובץ קיים בלבד" (<code>OPEN_EXISTING</code>).</p>
+      <p><b>מה קורה בפועל:</b> הקובץ לא קיים, לכן הפתיחה נכשלת ומוחזר <code>INVALID_HANDLE_VALUE</code>. התנאי מתקיים, <code>GetLastError</code> מחזיר <code>2</code> (FILE_NOT_FOUND), וענף ה-<code>else</code> כלל לא רץ — אין handle תקין לסגור.</p>
+    </div>
+  </div></div>
+</section>
+
+<!-- S7 -->
+<section class="slide">
+  <h2>הדגמה <span class="gg">חיה</span> — פונקציה אחת</h2>
+  <p>אותה משימה, שני מפתחות: ctypes גולמי מול pywin32 נוח. רק פונקציה אחת — המטרה היא המודל.</p>
+  <div class="fig">
+    <svg viewBox="0 0 720 210" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="ctypes דורש buffer size ו-byref, ואילו pywin32 עושה הכול בשורה אחת">
+      <text x="180" y="28" text-anchor="middle" font-family="monospace" font-size="14" fill="#00d4ff">ctypes — גולמי</text>
+      <g font-family="monospace" font-size="12" fill="#c0d0e8">
+        <rect x="40" y="42" width="280" height="26" rx="5" fill="none" stroke="#243050"/><text x="180" y="59" text-anchor="middle">buf = create_unicode_buffer(256)</text>
+        <rect x="40" y="74" width="280" height="26" rx="5" fill="none" stroke="#243050"/><text x="180" y="91" text-anchor="middle">size = DWORD(256)</text>
+        <rect x="40" y="106" width="280" height="26" rx="5" fill="none" stroke="#00d4ff"/><text x="180" y="123" text-anchor="middle" fill="#00d4ff">GetComputerNameW(buf, byref(size))</text>
+      </g>
+      <text x="180" y="160" text-anchor="middle" font-family="monospace" font-size="13" fill="#00ff88">→ 'ZVI-PC'</text>
+      <line x1="360" y1="30" x2="360" y2="180" stroke="#243050" stroke-dasharray="4 4"/>
+      <text x="540" y="28" text-anchor="middle" font-family="monospace" font-size="14" fill="#ffaa00">pywin32 — עטוף</text>
+      <rect x="420" y="74" width="240" height="40" rx="6" fill="rgba(255,170,0,.08)" stroke="#ffaa00"/>
+      <text x="540" y="99" text-anchor="middle" font-family="monospace" font-size="13" fill="#ffaa00">win32api.GetUserName()</text>
+      <text x="540" y="160" text-anchor="middle" font-family="monospace" font-size="13" fill="#00ff88">→ 'ZVI-PC'</text>
+    </svg>
+    <div class="figcap">אותה קריאת WinAPI — פחות "אינסטלציה" מול יותר</div>
+  </div>
+  <div class="api"><h4>🔎 מאיפה הגיעו buf ו-size?</h4><ul>
+    <li><code>buf = create_unicode_buffer(256)</code> — buffer ריק בגודל 256 תווים, שהפונקציה <em>תמלא</em> בשם המחשב.</li>
+    <li><code>size = DWORD(256)</code> — מספר שמחזיק את גודל ה-buffer; מועבר ב-<code>byref</code> כדי שהפונקציה תדע כמה מקום יש (ותעדכן כמה כתבה).</li>
+  </ul></div>
+  <button class="exp-btn gloss-btn" onclick="toggleExp(this)">📖 מה המושגים האלה? ▾</button>
+  <div class="exp"><div class="exp-inner"><dl class="gloss">
+    <dt><span class="en">ctypes</span></dt><dd>ספריית פייתון שמאפשרת לקרוא ישירות ל-DLL — בלי לכתוב C. "הדרך הגולמית".</dd>
+    <dt><span class="en">pywin32</span></dt><dd>ספרייה חיצונית לפייתון שעוטפת את WinAPI בפונקציות נוחות.</dd>
+    <dt>עטיפה <span class="en">Wrapper</span></dt><dd>שכבת קוד שמסתירה פרטים טכניים (buffer, size) ומציגה ממשק פשוט.</dd>
+  </dl></div></div>
+  <button class="exp-btn" onclick="toggleExp(this)">הראה לי קוד ▾</button>
+  <div class="exp"><div class="exp-inner">
+<pre><code class="language-python"># ctypes — הקריאה הגולמית
+import ctypes
+from ctypes import wintypes
+kernel32 = ctypes.WinDLL('kernel32', use_last_error=True)
+buf = ctypes.create_unicode_buffer(256)
+size = wintypes.DWORD(256)
+kernel32.GetComputerNameW(buf, ctypes.byref(size))
+print('Computer:', buf.value)
+
+# pywin32 — שורה אחת
+import win32api
+print('Computer:', win32api.GetComputerName())</code></pre>
+    <div class="goal"><h4>🎯 מטרת הקוד · מה מנסה · מה קורה בפועל</h4>
+      <p><b>המטרה:</b> להראות את אותה משימה — קבלת שם המחשב — בשתי רמות הפשטה.</p>
+      <p><b>מה מנסה לעשות:</b> גרסת ctypes מקצה buffer, מגדירה את גודלו, וקוראת ל-<code>GetComputerNameW</code> שתמלא אותו; גרסת pywin32 עושה את כל זה בקריאה אחת.</p>
+      <p><b>מה קורה בפועל:</b> שתי הגרסאות מדפיסות בדיוק את אותו שם מחשב. ההבדל הוא רק בכמות ה"אינסטלציה" ובתלות — התוצאה זהה כי מתחת לכול זו אותה קריאת WinAPI.</p>
+    </div>
+  </div></div>
+</section>
+
+<!-- S8 -->
+<section class="slide">
+  <h2>קשר ל<span class="gr">סייבר</span></h2>
+  <p>מערכות הגנה (EDR) מנטרות את הקריאות ל-kernel32. נוזקה מתוחכמת קופצת מעליהן ישר ל-ntdll.</p>
+  <div class="fig">
+    <svg viewBox="0 0 720 240" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="נוזקה עוקפת את ניטור ה-EDR בקריאה ישירה ל-ntdll">
+      <g font-family="monospace" font-size="14">
+        <rect x="280" y="14" width="160" height="42" rx="8" fill="rgba(255,34,85,.06)" stroke="#ff2255"/><text x="360" y="40" text-anchor="middle" fill="#ff2255">Malware</text>
+        <rect x="230" y="96" width="260" height="42" rx="8" fill="rgba(255,170,0,.06)" stroke="#ffaa00"/><text x="360" y="122" text-anchor="middle" fill="#ffaa00">kernel32.dll</text>
+        <text x="150" y="122" text-anchor="middle" font-size="22">👁</text><text x="150" y="146" text-anchor="middle" font-family="Heebo" font-size="12" fill="#4a6076">EDR hook</text>
+        <line x1="178" y1="117" x2="230" y2="117" stroke="#ffaa00" stroke-dasharray="3 3"/>
+        <rect x="230" y="178" width="260" height="42" rx="8" fill="rgba(153,102,255,.06)" stroke="#9966ff"/><text x="360" y="204" text-anchor="middle" fill="#9966ff">ntdll.dll → Kernel</text>
+        <line x1="360" y1="56" x2="360" y2="96" stroke="#4a6076"/>
+        <line x1="360" y1="138" x2="360" y2="178" stroke="#4a6076"/>
+        <path d="M440 35 C 620 35, 620 199, 490 199" fill="none" stroke="#ff2255" stroke-width="2" stroke-dasharray="6 4"/>
+        <text x="612" y="120" text-anchor="middle" font-family="monospace" font-size="12" fill="#ff2255">Direct Syscall</text>
+      </g>
+    </svg>
+    <div class="figcap">הקו האדום מדלג על ה-hook של ה-EDR</div>
+  </div>
+  <div class="cards">
+    <div class="card y"><h3>איך EDR מנטר</h3><p>ה-EDR משתיל hooks בתוך ה-DLLs ברמת ה-User mode (בעיקר <code>kernel32</code> ו-<code>ntdll</code>). כל קריאה רגישה — פתיחת process, הקצאת זיכרון, כתיבה לזיכרון של תהליך אחר — עוברת דרך ה-hook, וה-EDR רואה אותה ויכול לעצור.</p></div>
+    <div class="card r"><h3>מה הנוזקה עושה</h3><p>במקום לקרוא דרך <code>kernel32</code> (ששם יושב ה-hook), היא שולפת את מספר ה-syscall ישירות מ-<code>ntdll</code> ומבצעת את המעבר לליבה בעצמה. הקריאה "נעלמת" מעיני ה-EDR כי לא עברה דרך ה-hook.</p></div>
+    <div class="card p"><h3>Direct Syscall / Hell's Gate</h3><p>זו משפחת הטכניקה: מוצאים את מספר ה-syscall הנכון (משתנה בין גרסאות Windows) ומריצים <code>syscall</code> ידני. "Hell's Gate" שולף את המספרים דינמית מ-<code>ntdll</code> שבזיכרון כדי לעבוד בכל גרסה.</p></div>
+    <div class="card g"><h3>הצד ההגנתי</h3><p>המגן עונה בניטור עמוק יותר (kernel callbacks, ETW) ובחיפוש חריגות: קוד שמבצע <code>syscall</code> ישירות במקום דרך <code>ntdll</code>, או שקופץ לכתובות חשודות. מי שמבין את המסלול — יודע מה לחפש.</p></div>
+  </div>
+  <button class="exp-btn gloss-btn" onclick="toggleExp(this)">📖 מה המושגים האלה? ▾</button>
+  <div class="exp"><div class="exp-inner"><dl class="gloss">
+    <dt><span class="en">EDR — Endpoint Detection and Response</span></dt><dd>מערכת הגנה שמנטרת התנהגות חשודה על המחשב ומגיבה לתקיפות.</dd>
+    <dt>ווו <span class="en">Hook</span></dt><dd>קוד שמושתל כדי ליירט או לנטר קריאות של תוכניות אחרות — כאן, שה-EDR משתיל ב-kernel32.</dd>
+    <dt><span class="en">Direct Syscall / Hell's Gate</span></dt><dd>טכניקת התחמקות: קריאה ישירה ל-ntdll כדי לדלג על ה-hooks של ה-EDR ולא להיראות.</dd>
+  </dl></div></div>
+  <p class="note">זה <em>למה</em> המודל חשוב — מי שמבין את מחסנית ה-DLL מבין גם את ההתחמקות, וגם איך לזהות אותה.</p>
+</section>
+
+<!-- S9 -->
+<section class="slide">
+  <h2>בדיקת הבנה</h2>
+  <p>קוד C פותח 1000 קבצים בלולאה ולא קורא ל-<code>CloseHandle</code>. מה יקרה?</p>
+  <div class="q" id="quiz">
+    <div class="opt" onclick="pick(this,false)"><span class="ql">א</span> Windows סוגר את ה-handles לבד בזמן הריצה, כך שלא נוצרת שום בעיה</div>
+    <div class="opt" onclick="pick(this,true)"><span class="ql">ב</span> נוצר handle leak: המשאבים מצטברים והמערכת עלולה לסרב לפתוח handles חדשים</div>
+    <div class="opt" onclick="pick(this,false)"><span class="ql">ג</span> הקובץ הראשון יינעל לכל התוכניות, אבל מעבר לכך אין השפעה על המערכת</div>
+    <div class="opt" onclick="pick(this,false)"><span class="ql">ד</span> הקריאה הראשונה תיכשל מיד בשגיאה, והלולאה כולה תיעצר בנקודה הזאת</div>
+    <div class="qfb" id="qfb"></div>
+  </div>
+  <div class="stop" style="border-color:var(--cyan);background:rgba(0,212,255,.04);">
+    <h3 class="gc">רפלקציה</h3>
+    <p>מה הפתיע אתכם במודל?</p>
+  </div>
+  <p class="note" style="margin-top:14px;border-right-color:var(--purple);"><strong class="gp">➡ בשיעור הבא:</strong> אותה דלת, מפתחות שונים — C / ctypes / pywin32 / PowerShell.</p>
+</section>
+
+</div>
+
+<nav>
+  <button class="nb" id="prev" onclick="go(-1)" disabled>הקודם ▶</button>
+  <span class="sc" id="sc">1 / 9</span>
+  <button class="nb" id="next" onclick="go(1)">◀ הבא</button>
+</nav>
+<div class="dots" id="dots"></div>
+<div class="kbhint">← הבא · → הקודם · רווח = הבא</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script>
+const slides=[...document.querySelectorAll('.slide')];
+const TOTAL=slides.length;
+let cur=0;
+const dotsWrap=document.getElementById('dots');
+slides.forEach((_,i)=>{const d=document.createElement('div');d.className='dot'+(i===0?' on':'');d.onclick=()=>show(i);dotsWrap.appendChild(d);});
+const dots=[...document.querySelectorAll('.dot')];
+function show(n){
+  cur=Math.max(0,Math.min(TOTAL-1,n));
+  slides.forEach((s,i)=>s.classList.toggle('active',i===cur));
+  dots.forEach((d,i)=>d.classList.toggle('on',i===cur));
+  document.getElementById('sc').textContent=(cur+1)+' / '+TOTAL;
+  document.getElementById('next').disabled=(cur===TOTAL-1);
+  document.getElementById('prev').disabled=(cur===0);
+  document.getElementById('pbar').style.width=((cur+1)/TOTAL*100)+'%';
+  slides[cur].scrollTop=0;
+}
+function go(d){show(cur+d);}
+document.addEventListener('keydown',e=>{
+  if(e.key==='ArrowLeft'||e.key===' '){e.preventDefault();go(1);}
+  else if(e.key==='ArrowRight'){e.preventDefault();go(-1);}
+});
+function toggleExp(btn){
+  const box=btn.nextElementSibling;
+  box.classList.toggle('open');
+  btn.textContent=btn.textContent.replace(/[▾▴]/,box.classList.contains('open')?'▴':'▾');
+}
+function pick(el,ok){
+  const q=document.getElementById('quiz');
+  q.querySelectorAll('.opt').forEach(o=>o.classList.add('lock'));
+  el.classList.add(ok?'correct':'wrong');
+  if(!ok)q.querySelectorAll('.opt').forEach(o=>{if(o.getAttribute('onclick').includes('true'))o.classList.add('correct');});
+  const fb=document.getElementById('qfb');
+  fb.className='qfb show '+(ok?'ok':'no');
+  fb.textContent=ok?'✅ נכון! בזמן ריצה, leak של אלפי handles גורם לכשלים — אף שבסיום התהליך Windows משחרר הכול.':'❌ לא בדיוק. Windows אכן משחרר handles כשהתהליך מסתיים — אבל בזמן ריצה leak מצטבר ועלול להגביל את המערכת.';
+}
+show(0);
+if(window.hljs){hljs.highlightAll();}
+</script>
+</body>
+</html>

@@ -161,14 +161,14 @@ print('Admin:', bool(ctypes.windll.shell32.IsUserAnAdmin()))</code></pre>
         <text x="164" y="55" fill="#4a6076">→</text>
         <rect x="182" y="34" width="130" height="34" rx="6" fill="rgba(0,212,255,.06)" stroke="#00d4ff"/><text x="247" y="55" fill="#00d4ff">OpenProcess</text>
         <text x="322" y="55" fill="#4a6076">→</text>
-        <rect x="340" y="34" width="150" height="34" rx="6" fill="none" stroke="#243050"/><text x="415" y="55" fill="#c0d0e8">GetModuleBaseName</text>
+        <rect x="330" y="34" width="170" height="34" rx="6" fill="none" stroke="#243050"/><text x="415" y="55" fill="#c0d0e8">GetModuleFileNameEx</text>
         <text x="500" y="55" fill="#4a6076">→</text>
         <rect x="518" y="34" width="130" height="34" rx="6" fill="rgba(255,34,85,.06)" stroke="#ff2255"/><text x="583" y="55" fill="#ff2255">CloseHandle</text>
       </g>
     </svg>
     <div class="figcap">פותחים handle לכל תהליך — וחייבים לסגור</div>
   </div>
-<pre><code class="language-python">import win32process, win32api, win32con
+<pre><code class="language-python">import win32process, win32api, win32con, os
 
 for pid in win32process.EnumProcesses():
     try:
@@ -176,15 +176,16 @@ for pid in win32process.EnumProcesses():
             win32con.PROCESS_QUERY_INFORMATION | win32con.PROCESS_VM_READ,
             False, pid)
         try:
-            print(pid, win32process.GetModuleBaseName(h, 0))
+            path = win32process.GetModuleFileNameEx(h, 0)   # נתיב מלא
+            print(pid, os.path.basename(path))              # רק שם ה-exe
         finally:
             win32api.CloseHandle(h)
     except Exception:
-        pass  # תהליכים מוגנים → Access Denied</code></pre>
+        pass  # תהליכים מוגנים → Access Denied (תקין, מדלגים בשקט)</code></pre>
   <div class="api"><h4>🔎 איך ה-API עובד</h4><ul>
     <li><code>EnumProcesses()</code> — מחזירה רשימת כל ה-PIDs במערכת.</li>
     <li><code>OpenProcess(access, inherit, pid)</code> — פותחת <strong>handle</strong> לתהליך; ה-access flags קובעים מה מותר.</li>
-    <li><code>GetModuleBaseName(h, 0)</code> — שם קובץ ה-exe. <code>CloseHandle(h)</code> ב-<code>finally</code> = חובה.</li>
+    <li><code>GetModuleFileNameEx(h, 0)</code> — נתיב ה-exe המלא; <code>os.path.basename</code> חותך לשם הקובץ. <code>CloseHandle(h)</code> ב-<code>finally</code> = חובה.</li>
   </ul></div>
   <div class="goal"><h4>🎯 מטרת הקוד · מה מנסה · מה קורה בפועל</h4>
     <p><b>המטרה:</b> לקבל את רשימת כל התהליכים עם שמותיהם.</p>
@@ -316,13 +317,65 @@ with open('winrecon.json', 'w', encoding='utf-8') as f:
     </svg>
     <div class="figcap">האדומים = IOCs: נתיב חריג והורה לא-צפוי</div>
   </div>
-<pre><code class="language-python">clip = report.get('clipboard', '') or ''
-if 'http://' in clip.lower() or 'https://' in clip.lower():
+<pre><code class="language-python">import win32clipboard as cb
+
+def read_clipboard():
+    cb.OpenClipboard()
+    try:
+        if cb.IsClipboardFormatAvailable(cb.CF_UNICODETEXT):
+            return cb.GetClipboardData(cb.CF_UNICODETEXT)
+        return ''
+    finally:
+        cb.CloseClipboard()
+
+# הרכיב ההגנתי: בדיקת פישינג על ה-clipboard
+clip = (read_clipboard() or '').lower()
+if 'http://' in clip or 'https://' in clip:
     print('PHISHING ALERT!')</code></pre>
   <div class="goal"><h4>🎯 מטרת הקוד · מה מנסה · מה קורה בפועל</h4>
     <p><b>המטרה:</b> להפוך את הכלי לכיוון הגנתי — לזהות תוכן חשוד שנאסף.</p>
     <p><b>מה מנסה לעשות:</b> בודק אם ה-clipboard שנקרא מכיל קישור מלא.</p>
     <p><b>מה קורה בפועל:</b> אם כן — מדפיס <code>PHISHING ALERT!</code>. הבדיקה על <code>http://</code>/<code>https://</code> שלם (אחרי <code>.lower()</code>) מונעת false positive מכל "http" בתוך מילה.</p>
+  </div>
+</section>
+
+<!-- S7b extra defensive -->
+<section class="slide">
+  <h2>רכיב הגנתי נוסף — <span class="gr">גלאי תהליך מתחזה</span></h2>
+  <p>אותה מניית תהליכים — עכשיו עם שכבת כללים: מסמנים נתיב חשוד, ותהליך מערכת שרץ מחוץ ל-System32 (בדיוק ה-IOC מה-CTF).</p>
+<pre><code class="language-python">import os, win32process, win32api, win32con
+
+SUSPICIOUS_DIRS = ['\\temp\\', '\\downloads\\', '\\appdata\\local\\temp\\']
+SYSTEM_NAMES = {'svchost.exe', 'lsass.exe', 'services.exe', 'winlogon.exe'}
+
+def scan():
+    for pid in win32process.EnumProcesses():
+        try:
+            h = win32api.OpenProcess(
+                win32con.PROCESS_QUERY_INFORMATION | win32con.PROCESS_VM_READ, False, pid)
+            try:
+                path = win32process.GetModuleFileNameEx(h, 0)
+            finally:
+                win32api.CloseHandle(h)
+        except Exception:
+            continue
+        low = path.lower()
+        name = os.path.basename(low)
+        if any(d in low for d in SUSPICIOUS_DIRS):
+            print(f'[!] {name} ({pid}) runs from suspicious path: {path}')
+        if name in SYSTEM_NAMES and 'system32' not in low:
+            print(f'[!] {name} ({pid}) masquerading - not in System32: {path}')
+
+scan()</code></pre>
+  <div class="api"><h4>🔎 איך הגלאי עובד</h4><ul>
+    <li>עובר על כל התהליכים (אותה מניית תהליכים משקף קודם) ושולף לכל אחד את <strong>הנתיב המלא</strong>.</li>
+    <li><strong>כלל 1 — נתיב חשוד:</strong> אם הנתיב מכיל <code>Temp</code> / <code>Downloads</code> / <code>AppData\Local\Temp</code> → דגל.</li>
+    <li><strong>כלל 2 — התחזות:</strong> תהליך מערכת (svchost, lsass...) שרץ <em>לא</em> מ-<code>System32</code> → דגל. זה תופס את svchost מ-C:\Temp של ה-CTF.</li>
+  </ul></div>
+  <div class="goal"><h4>🎯 מטרת הקוד · מה מנסה · מה קורה בפועל</h4>
+    <p><b>המטרה:</b> לזהות תהליכים חשודים אוטומטית — לא בעין.</p>
+    <p><b>מה מנסה לעשות:</b> לכל תהליך — לבדוק את הנתיב המלא מול שני כללים פשוטים.</p>
+    <p><b>מה קורה בפועל:</b> מדפיס שורת <code>[!]</code> לכל תהליך שמפר כלל; תהליך תקין לא מודפס. על מכונה נקייה הפלט ריק.</p>
   </div>
 </section>
 
@@ -401,7 +454,7 @@ if 'http://' in clip.lower() or 'https://' in clip.lower():
 
 <nav>
   <button class="nb" id="prev" onclick="go(-1)" disabled>הקודם ▶</button>
-  <span class="sc" id="sc">1 / 10</span>
+  <span class="sc" id="sc">1 / 11</span>
   <button class="nb" id="next" onclick="go(1)">◀ הבא</button>
 </nav>
 <div class="dots" id="dots"></div>

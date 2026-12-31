@@ -36,7 +36,7 @@ footer{color:var(--text2);padding:24px 0;font-size:15px}
 .badges{display:flex;gap:8px;flex-wrap:wrap;list-style:none;padding:0;margin:8px 0}.badges li{border:1px solid var(--border);border-radius:8px;padding:4px 12px;color:var(--text2);margin:0}.badges li.got{border-color:var(--ok);color:var(--ok)}
 </style></head><body>
 <header class="top"><div class="wrap"><div class="tag">VaultGuard · סייבר י״א · רשתות תקשורת · דף לימוד</div><h1>REST API: כניסה שנייה לכספת</h1><p>בניתם פרוטוקול משלכם מעל TCP. עכשיו תלמדו איך תוכנות שמעולם לא ראו את הפרוטוקול הזה יוכלו לדבר עם הכספת, בלי לוותר על האבטחה.</p></div></header>
-<nav class="toc" aria-label="תוכן"><div class="wrap"><a href="#need">הצורך</a><a href="#what">מה זה</a><a href="#http">מבנה הודעה</a><a href="#res">משאבים ופעולות</a><a href="#codes">קודי מצב</a><a href="#sim">סימולטור</a><a href="#when">מתי לא</a><a href="#code">הקוד</a><a href="#sec">אבטחה</a><a href="#quiz">בדיקה עצמית</a></div></nav>
+<nav class="toc" aria-label="תוכן"><div class="wrap"><a href="#need">הצורך</a><a href="#what">מה זה</a><a href="#http">מבנה הודעה</a><a href="#res">משאבים ופעולות</a><a href="#codes">קודי מצב</a><a href="#sim">סימולטור</a><a href="#when">מתי לא</a><a href="#code">הקוד</a><a href="#token">הטוקן</a><a href="#sec">אבטחה</a><a href="#data">הגנה על נתונים</a><a href="#quiz">בדיקה עצמית</a></div></nav>
 <main class="wrap">
 
 <section id="need"><h2>הבעיה: אף אחד אחר לא מדבר בשפה שלכם</h2>
@@ -44,7 +44,7 @@ footer{color:var(--text2);padding:24px 0;font-size:15px}
 <p>הדשבורד לא מכיר את הפרוטוקול שלכם, ודף אינטרנט רגיל גם לא יכול לפתוח חיבור TCP חופשי. צריך ממשק שכל דפדפן, סקריפט או אפליקציה כבר יודעים להשתמש בו.</p>
 <p>הפתרון הוא להוסיף כניסה שנייה, מעל HTTP. שתי הכניסות מובילות לאותה כספת ולאותם כללי הרשאה.</p>
 <div class="arch"><div class="box">לקוח הכספת</div><div class="via">הפרוטוקול שלכם, TCP</div><div class="box core"><strong>הכספת</strong><span>אימות, הרשאות, קבצים, אירועים</span></div><div class="box">דשבורד או סקריפט</div><div class="via">REST API, HTTP</div></div>
-<h3>בסוף הדף תדעו</h3><ul><li>לקרוא בקשת HTTP ותשובת HTTP שורה אחרי שורה.</li><li>לבחור שיטה, כתובת וקוד מצב לפעולה בכספת.</li><li>להסביר מתי REST מתאים ומתי עדיף Socket.</li><li>לקרוא קוד של REST API ב־Flask ולמצוא בו את בדיקות האבטחה.</li></ul></section>
+<h3>בסוף הדף תדעו</h3><ul><li>לקרוא בקשת HTTP ותשובת HTTP שורה אחרי שורה.</li><li>לבחור שיטה, כתובת וקוד מצב לפעולה בכספת.</li><li>להסביר מתי REST מתאים ומתי עדיף Socket.</li><li>להגן על נתונים ברשת, בדיסק ודרך ה־API.</li><li>להסביר איך טוקן נוצר, מתי הוא פג, איך מחדשים אותו ואיך מבטלים אותו.</li><li>לקרוא קוד של REST API ב־Gradio ולמצוא בו את בדיקות האבטחה.</li></ul></section>
 
 <section id="what"><h2>שלושה מושגים שמתבלבלים ביניהם</h2>
 <div class="tbl"><table><tr><th>מושג</th><th>מה זה</th><th>בכספת</th></tr><tr><td><strong>API</strong></td><td>ממשק שדרכו תוכנה אחת מבקשת שירות מתוכנה אחרת</td><td>רשימת הבקשות שמותר לשלוח לכספת</td></tr><tr><td><strong>HTTP</strong></td><td>פרוטוקול בשכבת היישום, עם מבנה קבוע לבקשה ולתשובה</td><td>השפה שבה הבקשות נשלחות</td></tr><tr><td><strong>REST</strong></td><td>סגנון תכנון: מארגנים את הממשק סביב משאבים. הוא לא פרוטוקול ולא ספרייה</td><td>הבחירה לכתוב <code>/api/files/1</code></td></tr></table></div>
@@ -53,20 +53,19 @@ footer{color:var(--text2);padding:24px 0;font-size:15px}
 <section id="http"><h2>HTTP הוא הודעה עם מבנה, בדיוק כמו שלכם</h2>
 <p>לחצו על כל שורה כדי לראות מה תפקידה.</p>
 <div class="grid2"><div><h3>בקשה</h3><div class="anat" id="req"><button data-t="שורת הבקשה: שיטה (מה לעשות), נתיב (על איזה משאב) וגרסת הפרוטוקול. זה התפקיד של COMMAND בפרוטוקול שלכם.">PATCH /api/files/1 HTTP/1.1</button><button data-t="לאיזה שרת הבקשה מיועדת. שרת אחד יכול לארח כמה אתרים באותה כתובת IP.">Host: 127.0.0.1:5000</button><button data-t="הטוקן. הוא נשלח בכל בקשה מחדש, כי השרת לא מניח שהוא זוכר אתכם.">Authorization: Bearer dana-token</button><button data-t="הפורמט של הגוף, כדי שהצד השני ידע איך לפענח אותו.">Content-Type: application/json</button><button data-t="אורך הגוף בבתים. זה בדיוק התפקיד של 4 הבתים בתחילת ההודעה שלכם.">Content-Length: 21</button><button data-t="שורה ריקה: כאן נגמרות הכותרות ומתחיל הגוף. בלעדיה השרת ממשיך לחכות לעוד כותרות.">&nbsp;</button><button data-t="הגוף: הנתונים עצמם, כאן בפורמט JSON. בבקשות GET בדרך כלל אין גוף.">{"name":"report.pdf"}</button></div></div>
-<div><h3>תשובה</h3><div class="anat" id="res0"><button data-t="שורת המצב: גרסה, קוד מצב ותיאור קצר. הלקוח מחליט מה לעשות לפי הקוד.">HTTP/1.1 200 OK</button><button data-t="הגוף של התשובה הוא JSON.">Content-Type: application/json</button><button data-t="הלקוח קורא בדיוק 44 בתים אחרי השורה הריקה, ואז יודע שההודעה הסתיימה.">Content-Length: 44</button><button data-t="שורה ריקה שמפרידה בין הכותרות לגוף, כמו בבקשה.">&nbsp;</button><button data-t="הייצוג של המשאב אחרי השינוי.">{"id":1,"name":"report.pdf","owner":"dana"}
-</button></div></div></div>
+<div><h3>תשובה</h3><div class="anat" id="res0"><button data-t="שורת המצב: גרסה, קוד מצב ותיאור קצר. הלקוח מחליט מה לעשות לפי הקוד.">HTTP/1.1 200 OK</button><button data-t="הגוף של התשובה הוא JSON.">Content-Type: application/json</button><button data-t="הלקוח קורא בדיוק 43 בתים אחרי השורה הריקה, ואז יודע שההודעה הסתיימה.">Content-Length: 43</button><button data-t="שורה ריקה שמפרידה בין הכותרות לגוף, כמו בבקשה.">&nbsp;</button><button data-t="הייצוג של המשאב אחרי השינוי.">{"id":1,"name":"report.pdf","owner":"dana"}</button></div></div></div>
 <div class="panel" id="exp" aria-live="polite">כאן יופיע ההסבר לשורה שבחרתם.</div>
 <div class="tbl"><table><tr><th>הבעיה</th><th>בפרוטוקול שלכם</th><th>ב־HTTP/1.1</th></tr><tr><td>איפה ההודעה נגמרת?</td><td>4 בתים של אורך בהתחלה</td><td><code>Content-Length</code> ושורה ריקה אחרי הכותרות</td></tr><tr><td>מה מבקשים?</td><td><code>COMMAND</code></td><td>שיטה ונתיב</td></tr><tr><td>איך מעבירים פרמטרים?</td><td><code>|param1|param2</code></td><td>נתיב, מחרוזת שאילתה או גוף JSON</td></tr><tr><td>איך מודיעים על שגיאה?</td><td>הודעה שהמצאתם</td><td>קוד מצב מוסכם</td></tr><tr><td>מי מבין את זה?</td><td>רק הלקוח שלכם</td><td>כל דפדפן וכל שפת תכנות</td></tr></table></div>
 <p class="note">בדף הזה עובדים עם HTTP/1.1, שהוא טקסט קריא מעל TCP. גרסאות חדשות יותר מעבירות את אותם רעיונות בפורמט בינארי, ו־HTTP/3 אפילו לא משתמש ב־TCP.</p></section>
 
 <section id="res"><h2>משאב הוא שם עצם, והשיטה היא הפועל</h2>
 <p>בפרוטוקול שלכם יש פקודה לכל פעולה. ב־REST יש כתובת לכל <strong>דבר</strong>, ואותה כתובת מקבלת פעולות שונות.</p>
-<div class="tbl"><table><tr><th>מה רוצים</th><th>בקשה</th><th>חזרה על הבקשה</th></tr><tr><td>רשימת הקבצים שלי</td><td><code>GET /api/files</code></td><td>לא משנה דבר</td></tr><tr><td>פרטי קובץ אחד</td><td><code>GET /api/files/1</code></td><td>לא משנה דבר</td></tr><tr><td>יצירת קובץ</td><td><code>POST /api/files</code></td><td>עלולה ליצור קובץ נוסף</td></tr><tr><td>שינוי שם בלבד</td><td><code>PATCH /api/files/1</code></td><td>תלוי במה שמשנים</td></tr><tr><td>החלפת כל פרטי הקובץ</td><td><code>PUT /api/files/1</code></td><td>אותו מצב סופי</td></tr><tr><td>מחיקה</td><td><code>DELETE /api/files/1</code></td><td>אותו מצב סופי</td></tr><tr><td>התחברות</td><td><code>POST /api/sessions</code></td><td>יוצרת טוקן נוסף</td></tr></table></div>
+<div class="tbl"><table><tr><th>מה רוצים</th><th>בקשה</th><th>חזרה על הבקשה</th></tr><tr><td>רשימת הקבצים שלי</td><td><code>GET /api/files</code></td><td>לא משנה דבר</td></tr><tr><td>פרטי קובץ אחד</td><td><code>GET /api/files/1</code></td><td>לא משנה דבר</td></tr><tr><td>יצירת קובץ</td><td><code>POST /api/files</code></td><td>עלולה ליצור קובץ נוסף</td></tr><tr><td>שינוי שם בלבד</td><td><code>PATCH /api/files/1</code></td><td>תלוי במה שמשנים</td></tr><tr><td>החלפת כל פרטי הקובץ</td><td><code>PUT /api/files/1</code></td><td>אותו מצב סופי</td></tr><tr><td>מחיקה</td><td><code>DELETE /api/files/1</code></td><td>אותו מצב סופי</td></tr><tr><td>התחברות</td><td><code>POST /api/sessions</code></td><td>יוצרת התחברות נוספת</td></tr><tr><td>התנתקות</td><td><code>DELETE /api/sessions/current</code></td><td>אותו מצב סופי</td></tr></table></div>
 <p>פעולה שחזרה עליה משאירה את אותו מצב סופי נקראת <strong>אידמפוטנטית</strong>. זה חשוב ברשת: אם החיבור נפל ולא קיבלתם תשובה, אפשר לשלוח שוב <code>DELETE</code> בבטחה. עם <code>POST</code> צריך להיזהר.</p>
 <details><summary>למה לא <code>GET /api/deleteFile?id=1</code>?</summary><p>כי <code>GET</code> מיועד לקריאה בלבד. דפדפנים, מנועי חיפוש ושרתי מטמון עשויים לשלוח <code>GET</code> מיוזמתם או להחזיר תשובה שמורה. קישור תמים היה יכול למחוק קובץ.</p></details></section>
 
 <section id="codes"><h2>קוד המצב אומר ללקוח מה לעשות עכשיו</h2>
-<div class="tbl"><table><tr><th>קוד</th><th>משמעות</th><th>דוגמה בכספת</th></tr><tr><td>200</td><td>הצלחה</td><td>התקבלה רשימת קבצים</td></tr><tr><td>201</td><td>נוצר משאב</td><td>נוצר קובץ או טוקן</td></tr><tr><td>204</td><td>הצלחה, אין גוף בתשובה</td><td>הקובץ נמחק</td></tr><tr><td>400</td><td>הבקשה לא תקינה</td><td>חסר שם קובץ</td></tr><tr><td>401</td><td>השרת לא יודע מי אתם</td><td>טוקן חסר או לא תקף</td></tr><tr><td>403</td><td>השרת יודע מי אתם, ואסור לכם</td><td>ניסיון למחוק קובץ של אחר</td></tr><tr><td>404</td><td>המשאב לא נמצא</td><td>אין קובץ 99</td></tr><tr><td>405</td><td>הכתובת קיימת, אבל לא עם השיטה הזאת</td><td><code>DELETE /api/files</code></td></tr><tr><td>500</td><td>השרת נכשל</td><td>חריגה שלא טופלה בקוד</td></tr></table></div>
+<div class="tbl"><table><tr><th>קוד</th><th>משמעות</th><th>דוגמה בכספת</th></tr><tr><td>200</td><td>הצלחה</td><td>התקבלה רשימת קבצים</td></tr><tr><td>201</td><td>נוצר משאב</td><td>נוצר קובץ או טוקן</td></tr><tr><td>204</td><td>הצלחה, אין גוף בתשובה</td><td>הקובץ נמחק</td></tr><tr><td>400</td><td>הבקשה לא תקינה</td><td>חסר שם קובץ</td></tr><tr><td>422</td><td>הנתונים לא מהסוג הנדרש. את הקוד הזה מחזיר השרת עוד לפני הפונקציה שלנו</td><td>JSON שבור, או טקסט במקום מספר קובץ</td></tr><tr><td>401</td><td>השרת לא יודע מי אתם</td><td>טוקן חסר, לא תקף או שפג</td></tr><tr><td>403</td><td>השרת יודע מי אתם, ואסור לכם</td><td>ניסיון למחוק קובץ של אחר</td></tr><tr><td>404</td><td>המשאב לא נמצא</td><td>אין קובץ 99</td></tr><tr><td>405</td><td>הכתובת קיימת, אבל לא עם השיטה הזאת</td><td><code>DELETE /api/files</code></td></tr><tr><td>500</td><td>השרת נכשל</td><td>חריגה שלא טופלה בקוד</td></tr></table></div>
 <p>כלל אצבע: 4xx אומר שהבקשה צריכה להשתנות. 5xx אומר שהבעיה בשרת.</p></section>
 
 <section id="sim"><h2>סימולטור: דברו עם הכספת</h2>
@@ -85,18 +84,15 @@ footer{color:var(--text2);padding:24px 0;font-size:15px}
 
 <section id="code"><h2>איך זה נראה בקוד</h2>
 <p>קובץ ה־API הוא מתרגם. הוא מקבל HTTP, קורא למחלקות הקיימות של הכספת, ומתרגם את התוצאה בחזרה ל־HTTP.</p>
-<div class="code"><span class="name">api.py</span><button class="copy">העתקה</button><pre>@app.before_request
-def identify():
-    header = request.headers.get("Authorization", "")
-    token = header.removeprefix("Bearer ")
-    g.user = auth.user_from_token(token)
+<div class="code"><span class="name">api.py</span><button class="copy">העתקה</button><pre>def current_user(request: Request):
+    if request.state.user is None:
+        raise HTTPException(401, "Invalid token")
+    return request.state.user
 
 @app.get("/api/files")
-def list_files():
-    if g.user is None:
-        return jsonify(error="Invalid token"), 401
-    return jsonify(vault.list_files(g.user["name"]))</pre></div>
-<ul><li><code>before_request</code> רץ לפני כל בקשה, ולכן הזיהוי כתוב במקום אחד.</li><li><code>g</code> הוא אחסון זמני של Flask, ששייך לבקשה הנוכחית בלבד.</li><li><code>@app.get("/api/files")</code> מחבר בין שיטה ונתיב לבין הפונקציה.</li><li><code>vault.list_files(...)</code> היא קריאה למחלקה הקיימת. כאן אין שום קוד של HTTP.</li><li><code>jsonify</code> הופך רשימה או מילון ל־JSON ומוסיף את הכותרות המתאימות.</li></ul>
+def list_files(user: dict = Depends(current_user)):
+    return vault.list_files(user["name"])</pre></div><ul><li><code>app</code> הוא <code>gradio.Server</code>: שרת של Gradio שמאפשר להגדיר כתובות ושיטות HTTP. הוא בנוי על FastAPI.</li><li><code>@app.get("/api/files")</code> מחבר בין שיטה ונתיב לבין הפונקציה.</li><li><code>Depends(current_user)</code> אומר: לפני הפונקציה הזאת, הפעל את <code>current_user</code>. אם אין משתמש, הבקשה נעצרת שם עם 401.</li><li><code>request.state.user</code> מתמלא לפני כל בקשה, בפונקציה אחת שקוראת את הטוקן ורושמת ליומן.</li><li><code>vault.list_files(...)</code> היא קריאה למחלקה הקיימת. כאן אין שום קוד של HTTP.</li><li><code>return</code> של רשימה או מילון הופך ל־JSON עם קוד 200. <code>HTTPException</code> מחזירה קוד שגיאה.</li></ul>
+<p class="note">פונקציה בלי <code>Depends(current_user)</code> פתוחה לכולם. כשמוסיפים נתיב חדש, זה הדבר הראשון לבדוק.</p>
 <h3>ובצד הלקוח</h3>
 <div class="code"><span class="name">client.py</span><button class="copy">העתקה</button><pre>import requests
 
@@ -112,8 +108,53 @@ except requests.RequestException as exc:
     print("No answer from the server:", exc)</pre></div>
 <p>שימו לב לשני סוגי הכישלון: שרת שענה "לא", ושרת שלא ענה בכלל. הם דורשים טיפול שונה.</p></section>
 
+<section id="token"><h2>הטוקן: איך הוא נוצר, מתי הוא פג ואיך מחדשים אותו</h2>
+<p>ב־REST כל בקשה צריכה להוכיח מי שלח אותה. לשלוח סיסמה בכל בקשה זה מסוכן: היא נחשפת שוב ושוב, והיא תקפה עד שמחליפים אותה. לכן שולחים סיסמה פעם אחת, ומקבלים <strong>טוקן</strong>: אישור זמני שאפשר לבטל.</p>
+<h3>איך מייצרים</h3>
+<div class="code"><span class="name">token_manager.py</span><button class="copy">העתקה</button><pre>token = secrets.token_urlsafe(32)                          # sent to the client, once
+stored = hashlib.sha256(token.encode()).hexdigest()        # the only thing we keep</pre></div>
+<ul><li><strong>אקראי ולא ניתן לניחוש.</strong> <code>secrets</code> מתאים לאבטחה ו־<code>random</code> לא. 32 בתים הם 256 סיביות.</li><li><strong>בלי מידע בתוכו.</strong> טוקן כמו <code>dana-1024</code> אפשר לנחש. <code>dana-token</code> שבתרגילים הראשונים קיים רק לצורך לימוד.</li><li><strong>שומרים רק גיבוב.</strong> מי שגונב את טבלת הטוקנים לא יכול להתחבר איתה.</li></ul>
+<details><summary>למה כאן מספיק SHA-256, ובסיסמאות צריך salt וגיבוב איטי?</summary><p>אנשים בוחרים סיסמאות קצרות ומוכרות, ולכן תוקף יכול לנסות מיליונים מהן. טוקן אקראי של 256 סיביות אי אפשר לנחש, גם אם הגיבוב מהיר.</p></details>
+<h3>שני טוקנים, שני תפקידים</h3>
+<p>טוקן קצר מגביל את הנזק אם הוא נגנב, אבל אי אפשר לבקש סיסמה כל רבע שעה. הפתרון הוא זוג:</p>
+<div class="tbl"><table><tr><th></th><th>טוקן גישה (access)</th><th>טוקן חידוש (refresh)</th></tr><tr><td>למה הוא משמש</td><td>נשלח בכל בקשה</td><td>רק כדי לקבל זוג חדש</td></tr><tr><td>תוקף בכספת שלנו</td><td>15 דקות</td><td>עד סוף ההתחברות, 8 שעות</td></tr><tr><td>כמה פעמים</td><td>כמה שרוצים עד שפג</td><td>פעם אחת בלבד</td></tr></table></div>
+<p>המספרים הם בחירה ולא תקן. משך תוקף קצר בטוח יותר ודורש יותר חידושים. בחשבון בנק נבחר זמנים קצרים מאשר באתר מתכונים.</p>
+<h3>מחזור החיים</h3>
+<div class="tbl"><table><tr><th>שלב</th><th>בקשה</th><th>מה השרת עושה</th></tr><tr><td>יצירה</td><td><code>POST /api/sessions</code></td><td>בודק סיסמה, יוצר זוג, מחזיר 201 עם <code>expires_in</code></td></tr><tr><td>שימוש</td><td><code>GET /api/files</code></td><td>מחשב גיבוב, מוצא את הטוקן ובודק שלא פג</td></tr><tr><td>פקיעה</td><td>אותה בקשה, אחרי 15 דקות</td><td>מחזיר 401</td></tr><tr><td>חידוש</td><td><code>POST /api/sessions/refresh</code></td><td>מסמן את טוקן החידוש כמשומש ומחזיר זוג חדש</td></tr><tr><td>ביטול</td><td><code>DELETE /api/sessions/current</code></td><td>מוחק את ההתחברות, מחזיר 204</td></tr></table></div>
+<p><strong>השרת קובע מתי הטוקן פג</strong>, לפי השעון שלו. <code>expires_in</code> הוא רק מידע ללקוח, ולקוח יכול לשקר.</p>
+<h3>נסו: שעון הטוקן</h3>
+<div class="panel"><div class="row"><button class="main" id="kl">התחברות</button><button id="kg">בקשת קבצים</button><button id="kr">חידוש</button><button id="ko">חידוש עם טוקן שכבר נוצל</button><button id="kx">התנתקות</button></div>
+<div class="row" style="margin-top:10px"><button id="k5">5 דקות עוברות</button><button id="k60">שעה עוברת</button><strong id="kc"></strong><span id="ks"></span></div>
+<pre class="out" id="kout" aria-live="polite" style="margin-top:12px;min-height:150px"></pre></div>
+<p>נסו לענות בעזרת השעון: מה קורה אחרי 15 דקות? האם אפשר לחדש אחרי 8 שעות? ומה קורה להתחברות כולה כשמשתמשים פעמיים באותו טוקן חידוש?</p>
+<details><summary>למה שימוש כפול סוגר את כל ההתחברות?</summary><p>לקוח תקין משתמש בכל טוקן חידוש פעם אחת. שימוש שני מרמז שיש עותק נוסף, אולי אצל תוקף. השרת לא יודע מי משניהם הוא דנה, ולכן סוגר את ההתחברות ודורש סיסמה. זה גם אירוע שכדאי לדווח למערכת הניטור.</p></details>
+<h3>מה הלקוח עושה כשהטוקן פג</h3>
+<div class="code"><span class="name">client_refresh.py</span><button class="copy">העתקה</button><pre>r = self._send(method, path)
+if r.status_code == 401:                  # expired? renew once, then try again
+    renewed = requests.post(f"{BASE}/sessions/refresh",
+                            json={"refresh_token": self._refresh_token}, timeout=5)
+    renewed.raise_for_status()            # a failure here means: log in again
+    self._save(renewed.json())
+    r = self._send(method, path)</pre></div>
+<p>מנסים לחדש פעם אחת בלבד. לולאה שמחדשת שוב ושוב תציף את השרת. ב־403 לא מחדשים, כי הזהות תקינה והבעיה היא הרשאה.</p>
+<h3>איפה אסור לשמור טוקן</h3><ul><li>בכתובת URL, כי כתובות נשמרות בהיסטוריה וביומנים.</li><li>בקובץ log או בהדפסה למסך.</li><li>ב־Git, גם לא במאגר פרטי.</li></ul>
+<details><summary>ומה זה JWT?</summary><p>סוג אחר של טוקן: המידע עצמו (שם, תפקיד, תוקף) נמצא בתוכו, והשרת חותם עליו. השרת יכול לבדוק אותו בלי לחפש בטבלה, וזה נוח כשיש שרתים רבים. מצד שני, קשה יותר לבטל אותו לפני שפג, וכל אחד יכול לקרוא את התוכן כי הוא חתום ולא מוצפן. בכספת בחרנו טוקן אקראי עם טבלה בשרת, כי ביטול מיידי חשוב לנו.</p></details></section>
+
 <section id="sec"><h2>כניסה חדשה היא גם משטח תקיפה חדש</h2>
-<ol><li><strong>הטוקן גלוי.</strong> ב־HTTP רגיל כל מי שלוכד את התעבורה רואה את הטוקן ויכול להשתמש בו. במערכת אמיתית משתמשים ב־HTTPS, כלומר HTTP בתוך TLS.</li><li><strong>טוקן תקף לא מספיק.</strong> דנה מחוברת, ושולחת <code>DELETE /api/files/2</code>. השרת חייב לבדוק שהקובץ <em>הזה</em> שלה. בלי הבדיקה, די לשנות מספר בכתובת.</li><li><strong>הכלל במקום אחד.</strong> אם בדיקת הבעלות כתובה רק בכניסת ה־Socket, כניסת ה־REST עוקפת אותה. מקומה במחלקה המשותפת.</li><li><strong>לא סומכים על קלט.</strong> גוף חסר או JSON שבור צריכים להחזיר 400 ולא להפיל את הפונקציה.</li><li><strong>רושמים הכול.</strong> גם אירועי REST נכנסים ליומן. אחרת מערכת זיהוי האנומליות עיוורת לכניסה החדשה.</li></ol></section>
+<ol><li><strong>הטוקן גלוי.</strong> ב־HTTP רגיל כל מי שלוכד את התעבורה רואה את הטוקן ויכול להשתמש בו עד שיפוג. במערכת אמיתית משתמשים ב־HTTPS, כלומר HTTP בתוך TLS.</li><li><strong>טוקן תקף לא מספיק.</strong> דנה מחוברת, ושולחת <code>DELETE /api/files/2</code>. השרת חייב לבדוק שהקובץ <em>הזה</em> שלה. בלי הבדיקה, די לשנות מספר בכתובת.</li><li><strong>הכלל במקום אחד.</strong> אם בדיקת הבעלות כתובה רק בכניסת ה־Socket, כניסת ה־REST עוקפת אותה. מקומה במחלקה המשותפת.</li><li><strong>לא סומכים על קלט.</strong> שדה חסר מחזיר 400, ו־JSON שבור מחזיר 422. בשום מקרה הפונקציה לא נופלת.</li><li><strong>רושמים הכול.</strong> גם אירועי REST נכנסים ליומן. אחרת מערכת זיהוי האנומליות עיוורת לכניסה החדשה.</li></ol></section>
+
+<section id="data"><h2>מגנים על הנתונים</h2><p>טוקן שומר על הכניסה. הוא לא עוזר אם מישהו לכד את הקובץ ברשת או העתיק את הדיסק. לכן מגינים על הנתונים בכל מקום שהם נמצאים בו.</p><div class="tbl"><table><tr><th>איפה הנתונים</th><th>מה הסכנה</th><th>ההגנה</th></tr><tr><td><strong>בדרך</strong>, ברשת</td><td>מישהו לוכד את התעבורה ורואה סיסמה, טוקן או קובץ</td><td>HTTPS, כלומר HTTP בתוך TLS</td></tr><tr><td><strong>במנוחה</strong>, בדיסק ובמסד</td><td>מישהו מעתיק את הקבצים או את הגיבוי</td><td>הצפנת הקבצים, גיבוב של סיסמאות וטוקנים</td></tr><tr><td><strong>בשימוש</strong>, דרך ה־API</td><td>משתמש מחובר ניגש למידע של אחר</td><td>בדיקת בעלות בכל פעולה, והחזרת מה שצריך בלבד</td></tr></table></div>
+<h3>גיבוב או הצפנה?</h3><p>השאלה שמכריעה: האם נצטרך לקרוא את הנתון בחזרה? אם לא, מגבבים. אם כן, מצפינים.</p><div class="tbl"><table><tr><th>מה שומרים</th><th>איך</th><th>למה</th></tr><tr><td>סיסמה</td><td>גיבוב איטי עם salt, למשל PBKDF2</td><td>אף פעם לא צריך לקרוא אותה בחזרה, רק להשוות</td></tr><tr><td>טוקן</td><td>גיבוב מהיר, SHA-256</td><td>גם כאן רק משווים, והוא אקראי וארוך ולכן לא ניתן לניחוש</td></tr><tr><td>תוכן של קובץ</td><td>הצפנה, למשל Fernet</td><td>צריך להחזיר אותו לבעלים כמו שהיה</td></tr></table></div><div class="code"><span class="name">encrypt a file</span><button class="copy">העתקה</button><pre>from cryptography.fernet import Fernet
+
+box = Fernet(os.environ["VAULT_KEY"])   # the key is not in the code
+saved = box.encrypt(data)               # this goes to the disk
+data = box.decrypt(saved)               # fails if the file was changed</pre></div>
+<ul><li><strong>המפתח הוא הסוד.</strong> אם הוא שמור ליד הקבצים, או ב־Git, מי שגנב את הקבצים קיבל גם אותו. כאן הוא מגיע ממשתנה סביבה.</li><li><strong>איבוד המפתח הוא איבוד הקבצים.</strong> שומרים לו עותק נפרד ומוגן.</li><li>Fernet גם מזהה שינוי: קובץ שהשתנה, אפילו בתו אחד, לא יפוענח.</li></ul>
+<h3>מחזירים ורושמים רק מה שצריך</h3><ul><li>תשובת API לא כוללת גיבוב סיסמה, נתיב בדיסק או פרטים של משתמשים אחרים.</li><li>הודעת ההתחברות זהה לשם לא קיים ולסיסמה שגויה, כדי לא לגלות אילו שמות קיימים.</li><li>ביומן רושמים מי, מה ומתי. לא רושמים סיסמה, טוקן או תוכן קובץ.</li><li>שם קובץ שהלקוח שלח הוא טקסט להצגה. בדיסק שומרים לפי המספר, כדי ששם כמו <code>../api.py</code> לא יצביע מחוץ לתיקייה.</li></ul>
+<h3>כשהלקוח הוא מסך Gradio</h3><p>מסך אחד משרת הרבה אנשים. אם הטוקן נשמר במשתנה גלובלי, כולם משתמשים בטוקן של מי שהתחבר אחרון. <code>gr.State</code> שומר ערך נפרד לכל מבקר:</p><div class="code"><span class="name">ui.py</span><button class="copy">העתקה</button><pre>with gr.Blocks() as ui:
+    token = gr.State()                  # a separate copy for each visitor
+    login_button.click(login, inputs=[name, password], outputs=[token, message])</pre></div><p>ולא מפעילים <code>launch(share=True)</code> עם נתונים אמיתיים. הוא יוצר קישור ציבורי שמוביל ישירות למחשב שלכם.</p>
+<details><summary>שאלה למחשבה: תוקף השיג את הדיסק, אבל לא את המפתח. מה הוא יודע?</summary><p>הוא לא יכול לקרוא את תוכן הקבצים, להשתמש בטוקנים או לקרוא סיסמאות. הוא כן רואה מה שלא הוצפן: מספר הקבצים, הגדלים שלהם, השמות והמשתמשים. סיסמה חלשה הוא עדיין יכול לנחש, לאט, מול הגיבוב.</p></details></section>
 
 <section id="quiz"><h2>בדיקה עצמית</h2><p>בחרו תשובה לכל שאלה. ההסבר מופיע מיד, ואפשר לנסות שוב.</p>
 <div id="qs"></div><p id="score" aria-live="polite"></p>
@@ -126,7 +167,10 @@ const QS=[
 ["שלחתם DELETE, החיבור נפל ולא קיבלתם תשובה. האם בטוח לשלוח שוב?",[["כן, המצב הסופי יהיה זהה",1],["לא, יימחק קובץ נוסף",0],["לא, השרת יחזיר תמיד 500",0],["כן, אבל רק אם הקובץ ריק",0]],"DELETE אידמפוטנטית. אם הקובץ כבר נמחק תקבלו אולי 404, אבל המצב זהה: הקובץ איננו."],
 ["איזו כתובת מתאימה ביותר לסגנון REST לשליפת קובץ 7?",[["GET /api/files/7",1],["GET /api/getFile?id=7",0],["POST /api/files/get/7",0],["GET /api/files/7/download_now_please",0]],"הכתובת מתארת משאב, והשיטה מתארת את הפעולה. לכן הפועל get לא צריך להופיע בנתיב."],
 ["מה פירוש Stateless?",[["כל בקשה נושאת את כל ההקשר שלה",1],["לשרת אין בסיס נתונים",0],["אין צורך באימות משתמשים",0],["החיבור תמיד נשאר פתוח",0]],"השרת כן שומר נתונים. הוא פשוט לא תלוי בזיכרון של השיחה הקודמת כדי להבין את הבקשה הנוכחית."],
-["למה הודעת ALERT נשארת בכניסת ה־Socket?",[["כי ב־REST השרת לא יכול ליזום הודעה",1],["כי JSON לא יכול להכיל התראות",0],["כי HTTP לא עובד מעל TCP",0],["כי Flask לא תומך בטקסט בעברית",0]],"ב־REST הלקוח שואל והשרת עונה. כדי לדחוף הודעה בלי שאלה צריך חיבור פתוח, כמו Socket או WebSocket."]];
+["למה הודעת ALERT נשארת בכניסת ה־Socket?",[["כי ב־REST השרת לא יכול ליזום הודעה",1],["כי JSON לא יכול להכיל התראות",0],["כי HTTP לא עובד מעל TCP",0],["כי Gradio לא תומך בטקסט בעברית",0]],"ב־REST הלקוח שואל והשרת עונה. כדי לדחוף הודעה בלי שאלה צריך חיבור פתוח, כמו Socket או WebSocket."],
+["טוקן הגישה פג באמצע העבודה. מה לקוח תקין עושה?",[["שולח את טוקן החידוש ומנסה שוב פעם אחת",1],["שולח את אותה בקשה שוב ושוב עד שהיא מצליחה",0],["מאריך בעצמו את התוקף ששמור אצלו",0],["מבקש מהשרת 403 במקום 401",0]],"רק השרת קובע תוקף. הלקוח מחליף את טוקן החידוש בזוג חדש. אם גם זה נדחה, המשתמש מתחבר מחדש."],
+["למה השרת שומר גיבוב של הטוקן ולא את הטוקן עצמו?",[["כדי שגניבת הטבלה לא תאפשר להתחבר",1],["כדי שהטוקן יהיה קצר יותר ברשת",0],["כדי שהלקוח יוכל לפענח אותו",0],["כדי שהטוקן לא יפוג לעולם",0]],"הלקוח שולח את הטוקן, והשרת מחשב גיבוב ומשווה. מהגיבוב אי אפשר לחזור לטוקן."],
+["למה סיסמה מגבבים, וקובץ מצפינים?",[["כי את הקובץ צריך להחזיר כמו שהיה",1],["כי סיסמה ארוכה יותר מקובץ",0],["כי אי אפשר לגבב קובץ",0],["כי הצפנה חלשה יותר מגיבוב",0]],"מגיבוב אי אפשר לחזור למקור. לסיסמה זה יתרון, כי רק משווים. קובץ חייב לחזור לבעלים, ולכן מצפינים ושומרים מפתח."]];
 document.getElementById('qs').innerHTML=QS.map((q,i)=>`<fieldset data-ans="1"><legend>${i+1}. ${q[0]}</legend>${q[1].map(o=>`<label><input type="radio" name="q${i}" value="${o[1]}"><span dir="auto">${o[0]}</span></label>`).join('')}<p class="fb" aria-live="polite"></p></fieldset>`).join('');
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 $$('.copy').forEach(b=>b.onclick=async()=>{const pre=$('pre',b.parentElement);try{await navigator.clipboard.writeText(pre.textContent);b.textContent='הועתק'}catch{const r=document.createRange();r.selectNodeContents(pre);const s=getSelection();s.removeAllRanges();s.addRange(r);b.textContent='מסומן, לחצו Ctrl+C'}setTimeout(()=>b.textContent='העתקה',1800)});
@@ -134,16 +178,16 @@ $$('fieldset[data-ans]').forEach(f=>{const ls=$$('label',f),end=$('.fb',f);ls.so
 
 $$('#qs fieldset').forEach((f,i)=>f.onchange=e=>{const ok=e.target.value==='1',p=$('.fb',f);p.className='fb '+(ok?'ok':'bad');p.textContent=ok?'נכון. '+QS[i][2]:'עוד לא. חשבו מה השרת יודע ומה התפקיד של כל חלק, ונסו שוב.';const n=$$('#qs .fb.ok').length;$('#score').textContent=`${n} מתוך ${QS.length} תשובות נכונות`});
 $$('.anat button').forEach(b=>{b.setAttribute('aria-pressed','false');b.onclick=()=>{$$('.anat button').forEach(x=>x.setAttribute('aria-pressed',x===b));$('#exp').textContent=b.dataset.t}});
-let files,next,got=new Set;const TX={200:'OK',201:'CREATED',204:'NO CONTENT',400:'BAD REQUEST',401:'UNAUTHORIZED',403:'FORBIDDEN',404:'NOT FOUND',405:'METHOD NOT ALLOWED'};
+let files,next,got=new Set;const TX={200:'OK',201:'Created',204:'No Content',400:'Bad Request',401:'Unauthorized',403:'Forbidden',404:'Not Found',405:'Method Not Allowed',422:'Unprocessable Content'};
 const init=()=>{files=new Map([[1,{id:1,name:'report.pdf',owner:'dana'}],[2,{id:2,name:'photo.jpg',owner:'omer'}]]);next=3};init();
-function handle(m,p,u,body){const err=(s,e)=>[s,{error:e}];const one=p.match(/^\/api\/files\/(\d+)$/);
+function handle(m,p,u,body){const err=(s,e)=>[s,{detail:e}];const one=p.match(/^\/api\/files\/(\d+)$/);
 if(!one&&p!=='/api/files'&&p!=='/api/alerts')return err(404,'Not found');
 if(one&&m==='POST'||p==='/api/files'&&m==='DELETE'||p==='/api/alerts'&&m!=='GET')return err(405,'Method not allowed');
 if(!u)return err(401,'Invalid token');
 if(p==='/api/alerts')return u==='admin'?[200,[{id:1,severity:'high',text:'5 failed logins from 192.0.2.7'}]]:err(403,'Admins only');
 if(one){const f=files.get(+one[1]);if(!f)return err(404,'File not found');if(f.owner!==u)return err(403,'Not your file');if(m==='GET')return[200,f];files.delete(f.id);return[204,null]}
 if(m==='GET')return[200,[...files.values()].filter(f=>f.owner===u)];
-let d;try{d=JSON.parse(body)}catch{return err(400,'Invalid JSON')}
+let d;try{d=JSON.parse(body)}catch{return err(422,'Invalid JSON')}
 if(!d||typeof d.name!=='string'||!d.name.trim())return err(400,'name is required');
 const f={id:next++,name:d.name.trim(),owner:u};files.set(f.id,f);return[201,f,'/api/files/'+f.id]}
 const len=s=>new TextEncoder().encode(s).length;
@@ -151,4 +195,15 @@ $('#m').onchange=()=>$('#bodybox').hidden=$('#m').value!=='POST';
 $('#send').onclick=()=>{const m=$('#m').value,p=$('#p').value.trim(),u=$('#t').value,b=$('#b').value;let q=`${m} ${p} HTTP/1.1\nHost: 127.0.0.1:5000`;if(u)q+=`\nAuthorization: Bearer ${u}-token`;if(m==='POST')q+=`\nContent-Type: application/json\nContent-Length: ${len(b)}`;q+='\n\n'+(m==='POST'?b:'');$('#o1').textContent=q;
 const[s,d,loc]=handle(m,p.split('?')[0],u,b);const j=d===null?'':JSON.stringify(d);let r=`HTTP/1.1 ${s} ${TX[s]}`;if(loc)r+='\nLocation: '+loc;if(d!==null)r+=`\nContent-Type: application/json\nContent-Length: ${len(j)}`;$('#o2').textContent=r+'\n\n'+j;got.add(String(s));$$('#badges li').forEach(l=>{if(got.has(l.textContent.replace(' ✓',''))&&!l.classList.contains('got')){l.classList.add('got');l.textContent+=' ✓'}});const n=$$('#badges .got').length;$('#msg').textContent=n===7?'השגתם את כל הקודים':`${n} מתוך 7`};
 $('#reset').onclick=()=>{init();$('#o1').textContent=$('#o2').textContent='';$('#msg').textContent='הקבצים חזרו למצב ההתחלתי'};
+const K={};const kfmt=n=>Math.floor(n/60)+':'+String(n%60).padStart(2,'0'),kid=()=>Array.from(crypto.getRandomValues(new Uint8Array(4)),b=>b.toString(16).padStart(2,'0')).join('');
+function kshow(q,r){if(q)$('#kout').textContent=q+'\n\n'+r;$('#kc').textContent='שעה בשרת: '+kfmt(480+K.now);$('#ks').textContent=!K.s?'אין התחברות פעילה':K.now>=K.s.ends?'ההתחברות הסתיימה':K.now>=K.s.exp?'טוקן הגישה פג, אפשר לחדש':'טוקן הגישה תקף עד '+kfmt(480+K.s.exp)}
+const kpair=()=>{K.s.a=kid();K.s.r=kid();K.s.exp=Math.min(K.now+15,K.s.ends);return JSON.stringify({token:K.s.a+'...',refresh_token:K.s.r+'...',expires_in:(K.s.exp-K.now)*60},null,2)};
+Object.assign(K,{now:0,s:null,old:null,last:'(none)'});
+$('#kl').onclick=()=>{K.s={ends:K.now+480};K.old=null;const j=kpair();K.last=K.s.a;kshow('POST /api/sessions','201 Created\n'+j)};
+$('#kg').onclick=()=>kshow('GET /api/files\nAuthorization: Bearer '+K.last+(K.last==='(none)'?'':'...'),K.s&&K.now<K.s.exp?'200 OK\n["report.pdf"]':'401 Unauthorized\n{"detail":"Invalid token"}');
+const kref=t=>'POST /api/sessions/refresh\n{"refresh_token":"'+(t?t+'...':'(none)')+'"}',kno='401 Unauthorized\n{"detail":"Please log in again"}';
+$('#kr').onclick=()=>{const t=K.s?.r;if(!K.s||K.now>=K.s.ends){K.s=null;return kshow(kref(t),kno)}K.old=t;const j=kpair();K.last=K.s.a;kshow(kref(t),'200 OK\n'+j)};
+$('#ko').onclick=()=>{if(!K.old)return kshow('(client)','No used refresh token yet. Log in and refresh once first.');const had=!!K.s;K.s=null;kshow(kref(K.old),kno+(had?'\n\n(server) refresh token used twice: session closed':''))};
+$('#kx').onclick=()=>{const ok=K.s&&K.now<K.s.exp;if(ok)K.s=null;kshow('DELETE /api/sessions/current',ok?'204 No Content':'401 Unauthorized\n{"detail":"Invalid token"}')};
+$('#k5').onclick=()=>{K.now+=5;kshow()};$('#k60').onclick=()=>{K.now+=60;kshow()};kshow();
 </script></body></html>

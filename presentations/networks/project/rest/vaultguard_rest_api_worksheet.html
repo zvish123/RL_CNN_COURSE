@@ -34,14 +34,14 @@ footer{color:var(--text2);padding:24px 0;font-size:15px}
 input.good,select.good{border-color:var(--ok)}input.wrong,select.wrong{border-color:var(--bad)}
 @media print{details:not([open]){display:none}}
 </style></head><body>
-<header class="top"><div class="wrap"><div class="tag">VaultGuard · סייבר י״א · רשתות תקשורת · דף עבודה</div><h1>מוסיפים REST API לכספת</h1><p>בסוף הדף תהיה לכספת שלכם כניסה שנייה מעל HTTP, עם אותו אימות ואותן הרשאות. שני שיעורים כפולים ועוד כ־25 דקות למשימה 7, 100 נקודות.</p></div></header>
+<header class="top"><div class="wrap"><div class="tag">VaultGuard · סייבר י״א · רשתות תקשורת · דף עבודה</div><h1>מוסיפים REST API לכספת</h1><p>בסוף הדף תהיה לכספת שלכם כניסה שנייה מעל HTTP, עם אותו אימות ואותן הרשאות. שני שיעורים כפולים ועוד כ־35 דקות, 100 נקודות.</p></div></header>
 <nav class="toc" aria-label="משימות"><div class="wrap"><a href="#start">הכנה</a><a href="#t1">1. השוואה</a><a href="#t2">2. HTTP ביד</a><a href="#t3">3. Wireshark</a><a href="#t4">4. חוזה</a><a href="#t5">5. מיפוי</a><a href="#t6">6. מימוש</a><a href="#t7">7. טוקן</a><a href="#t8">8. בדיקות</a><a href="#t9">9. ניטור</a><a href="#t10">10. פגמים</a><a href="#end">סיכום והגשה</a></div></nav>
 <main class="wrap" id="form">
 
 <section id="start"><h2>הכנה</h2>
 <div class="grid2"><div><label class="f" for="n1">שם התלמיד</label><input id="n1" dir="rtl" data-k="שם"></div><div><label class="f" for="n2">שם הצוות</label><input id="n2" dir="rtl" data-k="צוות"></div></div>
 <label class="f" for="n3">התפקיד שלי</label><select id="n3" data-k="תפקיד"><option value="">בחרו</option><option>מוביל שרת</option><option>מוביל אבטחה</option><option>מוביל ניטור</option><option>מוביל ממשק</option></select>
-<h3>מה צריך</h3><ul><li>Python 3.9 ומעלה, וגם Wireshark למשימה 3.</li><li>התקנה: <code>python -m pip install flask requests</code></li><li>את שמונת קובצי הקוד שלמטה, כולם באותה תיקייה. אפשר להעתיק אותם מכאן.</li></ul>
+<h3>מה צריך</h3><ul><li>Python 3.10 ומעלה, וגם Wireshark למשימה 3.</li><li>התקנה: <code>python -m pip install -U gradio requests</code>. צריך Gradio בגרסה 6.10 ומעלה</li><li>את שמונת קובצי הקוד שלמטה, כולם באותה תיקייה. אפשר להעתיק אותם מכאן.</li></ul>
 <p>הקבצים מכילים כספת הדגמה קטנה. קודם מצליחים איתה, ורק אחר כך מתחברים לפרויקט האמיתי. כך יודעים אם תקלה היא ב־API או בפרויקט.</p>
 <details><summary><code>demo_vault.py</code> כספת ההדגמה: אימות, קבצים, אירועים ושרת Socket</summary><div class="code"><span class="name">demo_vault.py</span><button class="copy">העתקה</button><pre class="scroll">"""Demo vault: small stand-ins for your project's classes.
 Lets you run and test the API before you connect it to the real project."""
@@ -72,7 +72,7 @@ class AuthManager:
 
     @staticmethod
     def _hash(password, salt):
-        return hashlib.pbkdf2_hmac("sha256", password.encode(), salt, 200_000)
+        return hashlib.pbkdf2_hmac("sha256", password.encode(), salt, 600_000)
 
     def login(self, name, password):
         """Returns {"token", "refresh_token", "expires_in"}, or None if the details are wrong."""
@@ -188,45 +188,51 @@ def recv_message(sock):
         return None
     data = recv_exact(sock, length)
     return None if data is None else data.decode(errors="replace")</pre></div></details><details><summary><code>api.py</code> ה־API. כאן תכתבו את הקוד שלכם</summary><div class="code"><span class="name">api.py</span><button class="copy">העתקה</button><pre class="scroll">"""The REST entrance to the vault. It translates HTTP to calls on your classes."""
-from flask import Flask, g, jsonify, request
+from fastapi import Depends, HTTPException, Request, Response
+from fastapi.responses import JSONResponse
+from gradio import Server
 
 
 def create_api(auth, vault, events):
-    app = Flask(__name__)
+    app = Server()
 
-    @app.before_request
-    def identify():
+    @app.middleware("http")
+    async def identify_and_log(request: Request, call_next):
         header = request.headers.get("Authorization", "")
-        g.token = header.removeprefix("Bearer ")
-        g.user = auth.user_from_token(g.token)
-
-    @app.after_request
-    def log(response):
-        events.add(source="rest", action=f"{request.method} {request.path}",
-                   user=g.user and g.user["name"], ip=request.remote_addr,
-                   status=response.status_code)
+        request.state.token = header.removeprefix("Bearer ")
+        request.state.user = user = auth.user_from_token(request.state.token)
+        status = 500                                  # if the code below crashes
+        try:
+            response = await call_next(request)
+            status = response.status_code
+        finally:
+            if request.url.path.startswith("/api/"):  # skip Gradio's own pages
+                events.add(source="rest", action=f"{request.method} {request.url.path}",
+                           user=user and user["name"], ip=request.client.host, status=status)
         response.headers["Cache-Control"] = "no-store"   # tokens must not stay in a cache
         return response
 
+    def current_user(request: Request):
+        """Any function that asks for Depends(current_user) is closed to strangers."""
+        if request.state.user is None:
+            raise HTTPException(401, "Invalid token")
+        return request.state.user
+
     @app.post("/api/sessions")
-    def login():
-        data = request.get_json(silent=True)
-        data = data if isinstance(data, dict) else {}
+    def login(data: dict):
         name, password = data.get("username"), data.get("password")
         if not isinstance(name, str) or not isinstance(password, str):
-            return jsonify(error="username and password are required"), 400
+            raise HTTPException(400, "username and password are required")
         session = auth.login(name, password)
         if session is None:
-            return jsonify(error="Wrong username or password"), 401
-        return jsonify(session), 201
+            raise HTTPException(401, "Wrong username or password")
+        return JSONResponse(session, status_code=201)
 
     @app.get("/api/files")
-    def list_files():
-        if g.user is None:
-            return jsonify(error="Invalid token"), 401
-        return jsonify(vault.list_files(g.user["name"]))
+    def list_files(user: dict = Depends(current_user)):
+        return vault.list_files(user["name"])
 
-    # TODO 1: DELETE /api/files/&lt;id&gt;  -&gt;  204, 401, 403 or 404
+    # TODO 1: DELETE /api/files/{file_id}  -&gt;  204, 401, 403 or 404
     #   vault.delete_file(username, file_id) raises FileNotFoundError or PermissionError
 
     # TODO 2: GET /api/alerts  -&gt;  200 for an admin, 401 without a token, 403 for a regular user
@@ -237,7 +243,7 @@ def create_api(auth, vault, events):
     #   auth.refresh(refresh_token) returns the new pair or None
 
     # TODO 4: DELETE /api/sessions/current  -&gt;  204, or 401 without a valid token
-    #   auth.logout(g.token) closes the session
+    #   auth.logout(request.state.token) closes the session
 
     return app</pre></div></details><details><summary><code>token_manager.py</code> יצירת טוקנים, תוקף, חידוש וביטול</summary><div class="code"><span class="name">token_manager.py</span><button class="copy">העתקה</button><pre class="scroll">"""Creates tokens and manages their life: expiry, renewal and logout."""
 import hashlib
@@ -311,7 +317,7 @@ class TokenManager:
     def _close(self, session):
         self._drop_access(session)
         self._refresh = {k: v for k, v in self._refresh.items() if v["session"] != session}
-        self._sessions.pop(session, None)</pre></div></details><details><summary><code>main.py</code> מפעיל את שתי הכניסות</summary><div class="code"><span class="name">main.py</span><button class="copy">העתקה</button><pre class="scroll">"""Starts both entrances on the same objects.   pip install flask   |   python main.py
+        self._sessions.pop(session, None)</pre></div></details><details><summary><code>main.py</code> מפעיל את שתי הכניסות</summary><div class="code"><span class="name">main.py</span><button class="copy">העתקה</button><pre class="scroll">"""Starts both entrances on the same objects.   pip install -U gradio   |   python main.py
 python main.py --short   makes tokens expire after 10 seconds"""
 import sys
 import threading
@@ -326,7 +332,7 @@ auth, vault, events = AuthManager(tokens), VaultFileManager(), EventStore()
 socket_server = VaultServer(auth, vault, events, port=6000)
 threading.Thread(target=socket_server.serve_forever, daemon=True).start()
 
-create_api(auth, vault, events).run(host="127.0.0.1", port=5000)</pre></div></details><details><summary><code>raw_http.py</code> לקוח HTTP שכתוב עם Socket בלבד</summary><div class="code"><span class="name">raw_http.py</span><button class="copy">העתקה</button><pre class="scroll">"""An HTTP client with no HTTP library: only a TCP socket and text."""
+create_api(auth, vault, events).launch(server_name="127.0.0.1", server_port=5000)</pre></div></details><details><summary><code>raw_http.py</code> לקוח HTTP שכתוב עם Socket בלבד</summary><div class="code"><span class="name">raw_http.py</span><button class="copy">העתקה</button><pre class="scroll">"""An HTTP client with no HTTP library: only a TCP socket and text."""
 import socket
 
 request = (
@@ -534,7 +540,7 @@ if __name__ == "__main__":
 <button class="chk">בדיקה</button><p class="fb" aria-live="polite"></p></section>
 
 <section id="t2"><span class="pts">10 נק׳ · 25 דק׳</span><h2>משימה 2: שולחים HTTP בלי ספריית HTTP</h2>
-<ol><li>בחלון Terminal אחד הריצו <code>python main.py</code> והשאירו אותו פתוח.</li><li>בחלון שני הריצו <code>python raw_http.py</code>.</li><li>קראו את התשובה שהודפסה, ומלאו.</li></ol>
+<ol><li>בחלון Terminal אחד הריצו <code>python main.py</code> והשאירו אותו פתוח. חכו לשורה <code>Running on local URL</code>.</li><li>בחלון שני הריצו <code>python raw_http.py</code>.</li><li>קראו את התשובה שהודפסה, ומלאו.</li></ol>
 <div class="tbl"><table><tr><th>שאלה</th><th>תשובה</th></tr><tr><td>איזה קוד מצב חזר?</td><td><input class="ltr" dir="ltr" data-k="2א קוד מצב" data-ans="200|200 ok" aria-label="קוד מצב"></td></tr><tr><td>מחקו מהקוד את שורת <code>Authorization</code> והריצו שוב. איזה קוד חזר?</td><td><input class="ltr" dir="ltr" data-k="2ב קוד בלי טוקן" data-ans="401|401 unauthorized" aria-label="קוד בלי טוקן"></td></tr><tr><td>החזירו את השורה, ושנו את הנתיב ל־<code>/api/nothing</code>. איזה קוד חזר?</td><td><input class="ltr" dir="ltr" data-k="2ג קוד לנתיב שגוי" data-ans="404|404 not found" aria-label="קוד לנתיב שגוי"></td></tr></table></div>
 <button class="chk">בדיקה</button><p class="fb" aria-live="polite"></p>
 <label class="f" for="a2">מחקו את השורה <code>"\r\n"</code> האחרונה מהבקשה והריצו. מה קרה, ולמה?</label><textarea id="a2" dir="rtl" data-k="2ד בלי שורה ריקה"></textarea>
@@ -547,7 +553,7 @@ if __name__ == "__main__":
 <label class="f" for="a3">מה יכול לעשות מי שלכד את הטוקן? ומה ישתנה בלכידה אם נעבור ל־HTTPS?</label><textarea id="a3" dir="rtl" data-k="3ד משמעות הטוקן הגלוי"></textarea>
 <label class="f" for="a3b">ומה מצב התעבורה בכניסת ה־Socket של הפרויקט שלכם, מוצפנת או גלויה? איך בדקתם?</label><textarea id="a3b" dir="rtl" data-k="3ה מצב הפרויקט שלנו"></textarea><p class="teach">שאלות פתוחות, ייבדקו על ידי המורה.</p></section>
 
-<section id="t4"><span class="pts">15 נק׳ · 25 דק׳</span><h2>משימה 4: חוזה ה־API של הכספת</h2><p>כל הצוות יחד, בלי AI ולפני שכותבים קוד. השלימו שיטה, נתיב וקוד הצלחה. את מספר הקובץ בנתיב כתבו כ־<code>&lt;id&gt;</code>.</p>
+<section id="t4"><span class="pts">10 נק׳ · 25 דק׳</span><h2>משימה 4: חוזה ה־API של הכספת</h2><p>כל הצוות יחד, בלי AI ולפני שכותבים קוד. השלימו שיטה, נתיב וקוד הצלחה. את מספר הקובץ בנתיב כתבו כ־<code>&lt;id&gt;</code>.</p>
 <div class="tbl"><table><tr><th>פעולה</th><th>שיטה</th><th>נתיב</th><th>קוד הצלחה</th></tr>
 <tr><td>התחברות</td><td><select class="ltr" data-k="4א התחברות: שיטה" data-ans="post" aria-label="התחברות: שיטה"><option value="">בחרו</option><option value="get">GET</option><option value="post">POST</option><option value="patch">PATCH</option><option value="delete">DELETE</option></select></td><td><input class="ltr" dir="ltr" spellcheck="false" data-k="4א התחברות: נתיב" data-ans="/api/sessions" aria-label="התחברות: נתיב"></td><td><input class="ltr" dir="ltr" inputmode="numeric" data-k="4א התחברות: קוד" data-ans="201" aria-label="התחברות: קוד הצלחה"></td></tr><tr><td>הקבצים שלי</td><td><select class="ltr" data-k="4א הקבצים שלי: שיטה" data-ans="get" aria-label="הקבצים שלי: שיטה"><option value="">בחרו</option><option value="get">GET</option><option value="post">POST</option><option value="patch">PATCH</option><option value="delete">DELETE</option></select></td><td><input class="ltr" dir="ltr" spellcheck="false" data-k="4א הקבצים שלי: נתיב" data-ans="/api/files" aria-label="הקבצים שלי: נתיב"></td><td><input class="ltr" dir="ltr" inputmode="numeric" data-k="4א הקבצים שלי: קוד" data-ans="200" aria-label="הקבצים שלי: קוד הצלחה"></td></tr><tr><td>מחיקת קובץ</td><td><select class="ltr" data-k="4א מחיקת קובץ: שיטה" data-ans="delete" aria-label="מחיקת קובץ: שיטה"><option value="">בחרו</option><option value="get">GET</option><option value="post">POST</option><option value="patch">PATCH</option><option value="delete">DELETE</option></select></td><td><input class="ltr" dir="ltr" spellcheck="false" data-k="4א מחיקת קובץ: נתיב" data-ans="/api/files/{id}" aria-label="מחיקת קובץ: נתיב"></td><td><input class="ltr" dir="ltr" inputmode="numeric" data-k="4א מחיקת קובץ: קוד" data-ans="204" aria-label="מחיקת קובץ: קוד הצלחה"></td></tr><tr><td>התראות (מנהל בלבד)</td><td><select class="ltr" data-k="4א התראות (מנהל בלבד): שיטה" data-ans="get" aria-label="התראות (מנהל בלבד): שיטה"><option value="">בחרו</option><option value="get">GET</option><option value="post">POST</option><option value="patch">PATCH</option><option value="delete">DELETE</option></select></td><td><input class="ltr" dir="ltr" spellcheck="false" data-k="4א התראות (מנהל בלבד): נתיב" data-ans="/api/alerts" aria-label="התראות (מנהל בלבד): נתיב"></td><td><input class="ltr" dir="ltr" inputmode="numeric" data-k="4א התראות (מנהל בלבד): קוד" data-ans="200" aria-label="התראות (מנהל בלבד): קוד הצלחה"></td></tr></table></div>
 <details><summary>רמז 1</summary><p>הנתיב הוא שם עצם ברבים. התחברות יוצרת "session", ולכן גם היא משאב.</p></details><details><summary>רמז 2</summary><p>מה קוד ההצלחה כשנוצר משהו חדש? ומה הקוד כשהפעולה הצליחה ואין מה להחזיר?</p></details>
@@ -555,20 +561,22 @@ if __name__ == "__main__":
 <label class="f" for="a4">לאילו כישלונות צריך להתכונן במחיקת קובץ? כתבו קוד מצב ומתי הוא חוזר, לפחות שלושה.</label><textarea id="a4" dir="rtl" data-k="4ב כישלונות במחיקה"></textarea>
 <label class="f" for="a4b">הוסיפו פעולה אחת שהפרויקט שלכם צריך: שיטה, נתיב, גוף, הצלחה וכישלונות.</label><textarea id="a4b" dir="rtl" data-k="4ג פעולה נוספת"></textarea><p class="teach">שתי השאלות האחרונות ייבדקו על ידי המורה.</p></section>
 
-<section id="t5"><span class="pts">5 נק׳ · 10 דק׳</span><h2>משימה 5: ממפים את הפרויקט שלנו</h2><p>ה־API צריך שלושה דברים מהפרויקט. מצאו היכן כל אחד נמצא אצלכם.</p>
+<section id="t5"><span class="pts">10 נק׳ · 20 דק׳</span><h2>משימה 5: ממפים את הפרויקט שלנו</h2><p>ה־API צריך שלושה דברים מהפרויקט. מצאו היכן כל אחד נמצא אצלכם.</p>
 <div class="tbl"><table><tr><th>בכספת ההדגמה</th><th>המחלקה והפונקציה אצלנו</th></tr><tr><td><code>auth.user_from_token(token)</code></td><td><input class="ltr" dir="ltr" data-k="5א אימות" aria-label="אימות אצלנו"></td></tr><tr><td><code>vault.list_files(username)</code></td><td><input class="ltr" dir="ltr" data-k="5ב רשימת קבצים" aria-label="רשימה אצלנו"></td></tr><tr><td><code>vault.delete_file(username, file_id)</code></td><td><input class="ltr" dir="ltr" data-k="5ג מחיקה" aria-label="מחיקה אצלנו"></td></tr><tr><td><code>events.add(...)</code></td><td><input class="ltr" dir="ltr" data-k="5ד אירועים" aria-label="אירועים אצלנו"></td></tr></table></div>
-<label class="f" for="a5">היכן כתובה אצלכם בדיקת הבעלות על קובץ?</label><select id="a5" data-k="5ה מיקום בדיקת הבעלות"><option value="">בחרו</option><option value="shared">במחלקה המשותפת שמנהלת קבצים</option><option value="handler">בתוך הטיפול בפקודות ה־Socket</option><option value="none">אין בדיקה כזאת</option></select><p class="fb" id="own" aria-live="polite"></p></section>
+<label class="f" for="a5">היכן כתובה אצלכם בדיקת הבעלות על קובץ?</label><select id="a5" data-k="5ה מיקום בדיקת הבעלות"><option value="">בחרו</option><option value="shared">במחלקה המשותפת שמנהלת קבצים</option><option value="handler">בתוך הטיפול בפקודות ה־Socket</option><option value="none">אין בדיקה כזאת</option></select><p class="fb" id="own" aria-live="polite"></p>
+<h3>איך הנתונים מוגנים</h3><p>בחרו את ההגנה המתאימה, וכתבו מה קיים אצלכם היום. "אין" היא תשובה טובה, אם היא נכונה.</p><div class="tbl"><table><tr><th>הנתון</th><th>ההגנה המתאימה</th><th>המצב אצלנו</th></tr><tr><td>סיסמה במסד הנתונים</td><td><select data-k="5ו1" data-ans="hash" aria-label="סיסמה במסד הנתונים"><option value="">בחרו</option><option value="hash">גיבוב</option><option value="enc">הצפנה</option><option value="tls">HTTPS (TLS)</option><option value="none">לא שומרים בכלל</option></select></td><td><input dir="rtl" data-k="5ו1 אצלנו" aria-label="סיסמה במסד הנתונים: המצב אצלנו"></td></tr><tr><td>תוכן קובץ בדיסק</td><td><select data-k="5ו2" data-ans="enc" aria-label="תוכן קובץ בדיסק"><option value="">בחרו</option><option value="hash">גיבוב</option><option value="enc">הצפנה</option><option value="tls">HTTPS (TLS)</option><option value="none">לא שומרים בכלל</option></select></td><td><input dir="rtl" data-k="5ו2 אצלנו" aria-label="תוכן קובץ בדיסק: המצב אצלנו"></td></tr><tr><td>טוקן בדרך ללקוח</td><td><select data-k="5ו3" data-ans="tls" aria-label="טוקן בדרך ללקוח"><option value="">בחרו</option><option value="hash">גיבוב</option><option value="enc">הצפנה</option><option value="tls">HTTPS (TLS)</option><option value="none">לא שומרים בכלל</option></select></td><td><input dir="rtl" data-k="5ו3 אצלנו" aria-label="טוקן בדרך ללקוח: המצב אצלנו"></td></tr><tr><td>סיסמה ביומן האירועים</td><td><select data-k="5ו4" data-ans="none" aria-label="סיסמה ביומן האירועים"><option value="">בחרו</option><option value="hash">גיבוב</option><option value="enc">הצפנה</option><option value="tls">HTTPS (TLS)</option><option value="none">לא שומרים בכלל</option></select></td><td><input dir="rtl" data-k="5ו4 אצלנו" aria-label="סיסמה ביומן האירועים: המצב אצלנו"></td></tr></table></div><button class="chk">בדיקה</button><p class="fb" aria-live="polite"></p><p>ההסבר נמצא בדף הלימוד, בפרק "מגנים על הנתונים". הבדיקה האוטומטית בודקת רק את העמודה האמצעית.</p>
+<label class="f" for="a5b">היכן שמור מפתח ההצפנה, ומי יכול לקרוא אותו?</label><textarea id="a5b" dir="rtl" data-k="5ז מפתח ההצפנה"></textarea><p class="teach">שאלה פתוחה, תיבדק על ידי המורה.</p></section>
 
 <section id="t6"><span class="pts">20 נק׳ · 40 דק׳</span><h2>משימה 6: מממשים</h2>
 <h3>שלב א׳: בכספת ההדגמה</h3><p>הריצו מחדש את <code>main.py</code>, ובחלון שני את <code>python test_api.py</code>. לפני שכתבתם שורה, אמורות לעבור 6 בדיקות מתוך 12.</p>
 <label class="f" for="a6">בדיקה 7, "Delete a file that does not exist", כבר עוברת, אף שעוד לא כתבתם מחיקה. למה?</label><textarea id="a6" dir="rtl" data-k="6א בדיקה שעוברת מסיבה לא נכונה"></textarea>
 <p>עכשיו השלימו ב־<code>api.py</code> את TODO 1 ואת TODO 2, עד שכל 12 הבדיקות עוברות. לפני כל הרצה של הבדיקות הפעילו מחדש את <code>main.py</code>.</p>
 <label class="f" for="a6b">פסאודו־קוד למחיקה, לפני הקוד</label><textarea id="a6b" class="ltr" dir="auto" data-k="6ב פסאודו-קוד"></textarea>
-<details><summary>רמז 1: מבנה הפונקציה</summary><p>הנתיב הוא <code>"/api/files/&lt;int:file_id&gt;"</code>, והפונקציה מקבלת את <code>file_id</code>. בודקים טוקן כמו ב־<code>list_files</code>, ורק אז קוראים ל־<code>vault</code>.</p></details>
-<details><summary>רמז 2: מחריגה לקוד מצב</summary><p><code>vault.delete_file</code> זורקת שתי חריגות שונות. עטפו את הקריאה ב־<code>try</code>, וכתבו <code>except</code> נפרד לכל אחת. איזו מתאימה ל־403 ואיזו ל־404?</p></details>
-<details><summary>רמז 3: תשובה בלי גוף</summary><p>ב־Flask אפשר להחזיר מחרוזת ריקה וקוד: <code>return "", 204</code>.</p></details>
-<details><summary>רמז ל־TODO 2</summary><p>שתי בדיקות נפרדות: האם יש משתמש, והאם <code>g.user["role"]</code> הוא <code>"admin"</code>. הסדר ביניהן חשוב.</p></details>
-<h3>שלב ב׳: בפרויקט שלכם</h3><ol><li>פתחו ענף חדש ב־Git.</li><li>העתיקו את <code>api.py</code> לפרויקט, והעבירו ל־<code>create_api</code> את האובייקטים שלכם.</li><li>אם שמות הפונקציות שונים, כתבו מחלקת מתאם קטנה (Adapter) במקום לשנות את הפרויקט.</li><li>הפעילו את שרת ה־Socket ב־Thread, ואת Flask בתוכנית הראשית, כמו ב־<code>main.py</code>.</li><li>עדכנו את הקבועים בראש <code>test_api.py</code> והריצו. בדיקה 12 מתאימה לפרוטוקול ההדגמה, אז התאימו אותה לפקודה שלכם.</li></ol>
+<details><summary>רמז 1: מבנה הפונקציה</summary><p>הנתיב הוא <code>"/api/files/{file_id}"</code>, והפונקציה מקבלת <code>file_id: int</code>. מבקשים <code>user</code> עם <code>Depends(current_user)</code> כמו ב־<code>list_files</code>, וכך 401 כבר מטופל.</p></details>
+<details><summary>רמז 2: מחריגה לקוד מצב</summary><p><code>vault.delete_file</code> זורקת שתי חריגות שונות. עטפו את הקריאה ב־<code>try</code>, וכתבו <code>except</code> נפרד לכל אחת. איזו מתאימה ל־403 ואיזו ל־404? שגיאה מחזירים עם <code>raise HTTPException(code, "message")</code>.</p></details>
+<details><summary>רמז 3: תשובה בלי גוף</summary><p>כותבים <code>return Response(status_code=204)</code>. בלי זה השרת יחזיר 200 עם <code>null</code>.</p></details>
+<details><summary>רמז ל־TODO 2</summary><p>שתי בדיקות נפרדות: האם יש משתמש, והאם <code>user["role"]</code> הוא <code>"admin"</code>. את הראשונה עושה <code>Depends(current_user)</code>. את השנייה כותבים בעצמכם.</p></details>
+<h3>שלב ב׳: בפרויקט שלכם</h3><ol><li>פתחו ענף חדש ב־Git.</li><li>העתיקו את <code>api.py</code> לפרויקט, והעבירו ל־<code>create_api</code> את האובייקטים שלכם.</li><li>אם שמות הפונקציות שונים, כתבו מחלקת מתאם קטנה (Adapter) במקום לשנות את הפרויקט.</li><li>הפעילו את שרת ה־Socket ב־Thread, ואת השרת של Gradio בתוכנית הראשית, כמו ב־<code>main.py</code>.</li><li>עדכנו את הקבועים בראש <code>test_api.py</code> והריצו. בדיקה 12 מתאימה לפרוטוקול ההדגמה, אז התאימו אותה לפקודה שלכם.</li></ol>
 <div class="code"><span class="name">adapter.py (example)</span><button class="copy">העתקה</button><pre>class VaultAdapter:
     """Gives our own class the function names that api.py expects."""
 
@@ -585,7 +593,7 @@ if __name__ == "__main__":
 <div class="tbl"><table><tr><th>שאלה על <code>token_manager.py</code></th><th>תשובה</th></tr><tr><td>איזו פונקציה יוצרת את הטוקן האקראי?</td><td><input class="ltr" dir="ltr" spellcheck="false" data-k="7א יצירה אקראית" data-ans="secrets.token_urlsafe|secrets.token_urlsafe()|secrets.token_urlsafe(32)|token_urlsafe|token_urlsafe()|token_urlsafe(32)" aria-label="פונקציית היצירה"></td></tr><tr><td>כמה דקות תקף טוקן גישה כברירת מחדל?</td><td><input class="ltr" dir="ltr" data-k="7ב דקות תוקף" data-ans="15" aria-label="דקות תוקף"></td></tr><tr><td>כמה פעמים אפשר להשתמש בטוקן חידוש?</td><td><select data-k="7ג שימושים בטוקן חידוש" data-ans="one" aria-label="מספר שימושים"><option value="">בחרו</option><option value="one">פעם אחת</option><option value="many">בלי הגבלה עד שפג</option><option value="two">פעמיים</option></select></td></tr><tr><td>מה נשמר בשרת?</td><td><select data-k="7ד מה נשמר" data-ans="hash" aria-label="מה נשמר"><option value="">בחרו</option><option value="plain">הטוקן עצמו</option><option value="hash">גיבוב של הטוקן</option><option value="pass">הסיסמה של המשתמש</option></select></td></tr></table></div>
 <button class="chk">בדיקה</button><p class="fb" aria-live="polite"></p>
 <h3>מממשים</h3><ol><li>הפעילו מחדש את <code>main.py</code> והריצו <code>python test_tokens.py</code>. לפני שהתחלתם, אמורות לעבור 9 בדיקות מתוך 14.</li><li>השלימו ב־<code>api.py</code> את TODO 3 (חידוש) ואת TODO 4 (התנתקות), עד שכל 14 הבדיקות עוברות.</li><li>הריצו <code>python main.py --short</code>, שבו טוקן פג אחרי 10 שניות, ובחלון שני <code>python client_refresh.py</code>. מצאו את הרגע שבו הלקוח מחדש.</li></ol>
-<details><summary>רמז ל־TODO 3</summary><p>המבנה דומה ל־<code>login</code>: קוראים JSON, בודקים שהשדה קיים והוא מחרוזת, קוראים ל־<code>auth</code>, ובודקים אם חזר <code>None</code>. אין כאן בדיקה של <code>g.user</code>, כי טוקן הגישה כבר פג.</p></details><details><summary>רמז ל־TODO 4</summary><p>קודם בודקים שיש משתמש, ואז קוראים ל־<code>auth.logout(g.token)</code>. איזה קוד מתאים להצלחה בלי גוף?</p></details>
+<details><summary>רמז ל־TODO 3</summary><p>המבנה דומה ל־<code>login</code>: הפונקציה מקבלת <code>data: dict</code>. בודקים שהשדה קיים והוא מחרוזת, קוראים ל־<code>auth</code>, ובודקים אם חזר <code>None</code>. אין כאן <code>Depends(current_user)</code>, כי טוקן הגישה כבר פג.</p></details><details><summary>רמז ל־TODO 4</summary><p>קודם בודקים שיש משתמש, ואז קוראים ל־<code>auth.logout(request.state.token)</code>. כדי לקבל את <code>request</code> מוסיפים לפונקציה פרמטר <code>request: Request</code>. איזה קוד מתאים להצלחה בלי גוף?</p></details>
 <label class="f" for="a71">השעה 10:00 ודנה מתחברת. ב־10:20 היא מבקשת את הקבצים. תארו את כל הבקשות והקודים עד שהיא רואה אותם.</label><textarea id="a71" dir="rtl" data-k="7ה תרחיש פקיעה"></textarea>
 <label class="f" for="a72">תוקף העתיק את טוקן החידוש של דנה והשתמש בו לפניה. מה קורה כשדנה מנסה לחדש, ומה קורה לתוקף?</label><textarea id="a72" dir="rtl" data-k="7ו טוקן חידוש גנוב"></textarea>
 <label class="f" for="a73">איזה משך תוקף תבחרו לכספת שלכם, לטוקן הגישה ולהתחברות כולה? נמקו, והסבירו מה המחיר של משך קצר יותר.</label><textarea id="a73" dir="rtl" data-k="7ז בחירת תוקף"></textarea><p class="teach">שלוש השאלות האחרונות ייבדקו על ידי המורה.</p>
@@ -603,24 +611,21 @@ if __name__ == "__main__":
 <label class="f" for="a84">איך ההתראה תגיע למנהל, ב־Socket או ב־REST? נמקו.</label><textarea id="a84" dir="rtl" data-k="9ד ערוץ ההתראה"></textarea><p class="teach">המשימה תיבדק על ידי המורה.</p></section>
 
 <section id="t10"><span class="pts">5 נק׳ · 10 דק׳</span><h2>משימה 10: מצאו את הפגם</h2><p>צוות אחר ביקש מכם Code Review. בכל קטע יש פגם אחד מרכזי.</p>
-<div class="code"><span class="name">A</span><button class="copy">העתקה</button><pre>@app.delete("/api/files/&lt;int:file_id&gt;")
-def delete_file(file_id):
-    if g.user is None:
-        return jsonify(error="Invalid token"), 401
+<div class="code"><span class="name">A</span><button class="copy">העתקה</button><pre>@app.delete("/api/files/{file_id}")
+def delete_file(file_id: int, user: dict = Depends(current_user)):
     storage.remove(file_id)
-    return "", 204</pre></div>
+    return Response(status_code=204)</pre></div>
 <fieldset data-ans="1" data-k="10א"><legend>מה הפגם בקטע A?</legend><label><input type="radio" name="r1" value="1">כל משתמש מחובר יכול למחוק כל קובץ</label><label><input type="radio" name="r1" value="2">אפשר למחוק קובץ בלי טוקן</label><label><input type="radio" name="r1" value="3">הקוד 204 מתאים רק ליצירה</label><p class="fb" aria-live="polite" data-good="נכון. יש אימות אבל אין בדיקת בעלות, ודי לשנות מספר בכתובת." data-bad="עוד לא. בדקו מה הפונקציה יודעת על המשתמש, ומה היא עושה עם המידע הזה."></p></fieldset>
 <div class="code"><span class="name">B</span><button class="copy">העתקה</button><pre>@app.post("/api/sessions")
-def login():
-    data = request.get_json()
-    session = auth.login(data["username"], data["password"])
+def login(data: dict):
+    session = auth.login(data.get("username"), data.get("password"))
     if session is None:
-        return jsonify(error="Wrong username or password")
-    return jsonify(session), 201</pre></div>
-<fieldset data-ans="1" data-k="10ב"><legend>התחברות נכשלה. מה הלקוח של קטע B יראה?</legend><label><input type="radio" name="r2" value="1">קוד 200, כאילו ההתחברות הצליחה</label><label><input type="radio" name="r2" value="2">קוד 401, כמו שצריך</label><label><input type="radio" name="r2" value="3">קוד 500, כי הפונקציה קורסת</label><p class="fb" aria-live="polite" data-good="נכון. בלי קוד מפורש Flask מחזיר 200. גם כלל ניטור שסופר 401 יפספס את הניסיון." data-bad="עוד לא. מה Flask מחזיר כשלא כותבים קוד מצב?"></p></fieldset>
+        return {"detail": "Wrong username or password"}
+    return JSONResponse(session, status_code=201)</pre></div>
+<fieldset data-ans="1" data-k="10ב"><legend>התחברות נכשלה. מה הלקוח של קטע B יראה?</legend><label><input type="radio" name="r2" value="1">קוד 200, כאילו ההתחברות הצליחה</label><label><input type="radio" name="r2" value="2">קוד 401, כמו שצריך</label><label><input type="radio" name="r2" value="3">קוד 500, כי הפונקציה קורסת</label><p class="fb" aria-live="polite" data-good="נכון. בלי קוד מפורש השרת מחזיר 200. גם כלל ניטור שסופר 401 יפספס את הניסיון." data-bad="עוד לא. מה השרת מחזיר כשלא כותבים קוד מצב?"></p></fieldset>
 <div class="code"><span class="name">C</span><button class="copy">העתקה</button><pre>threading.Thread(target=socket_server.serve_forever, daemon=True).start()
-create_api(auth, vault, events).run(port=5000, debug=True)</pre></div>
-<fieldset data-ans="1" data-k="10ג"><legend>למה <code>debug=True</code> בעייתי בקטע C?</legend><label><input type="radio" name="r3" value="1">התוכנית רצה פעמיים, ושרת ה־Socket מנסה לתפוס את אותו פורט</label><label><input type="radio" name="r3" value="2">הוא מבטל את בדיקת הטוקן</label><label><input type="radio" name="r3" value="3">הוא מונע מ־Flask להחזיר JSON</label><p class="fb" aria-live="polite" data-good="נכון. מנגנון הטעינה מחדש מפעיל תהליך נוסף. מצב debug גם חושף מידע פנימי בשגיאות, ולכן לא מפעילים אותו במערכת אמיתית." data-bad="עוד לא. חשבו מה קורה לשורה הראשונה כשהתוכנית מופעלת מחדש אוטומטית."></p></fieldset></section>
+create_api(auth, vault, events).launch(server_port=5000, share=True)</pre></div>
+<fieldset data-ans="1" data-k="10ג"><legend>למה <code>share=True</code> בעייתי בקטע C?</legend><label><input type="radio" name="r3" value="1">הוא יוצר קישור ציבורי, וכל מי שמחזיק בו מגיע לכספת</label><label><input type="radio" name="r3" value="2">הוא מבטל את בדיקת הטוקן בכל הנתיבים בשרת</label><label><input type="radio" name="r3" value="3">הוא מונע מהשרת להחזיר תשובות בפורמט JSON</label><p class="fb" aria-live="polite" data-good="נכון. הבדיקות עדיין פועלות, אבל השרת נחשף לכל האינטרנט, והתעבורה עוברת דרך שרת של צד שלישי." data-bad="עוד לא. בדיקות הטוקן והתשובות לא משתנות. מה כן משתנה: מי יכול להגיע לשרת?"></p></fieldset></section>
 
 <section id="end"><h2>סיכום והגשה</h2>
 <h3>יומן AI: חשוב, כתוב, בדוק, שאל</h3><p>מותר להיעזר ב־AI במשימות 6 עד 9, אחרי שכתבתם פסאודו־קוד. כל קוד שקיבלתם חייב לעבור את הבדיקות, ואתם צריכים לדעת להסביר כל שורה בו.</p><label class="f" for="e1">מה שאלתם, ומה תיקנתם בתשובה שקיבלתם? אם לא השתמשתם, כתבו זאת.</label><textarea id="e1" dir="rtl" data-k="יומן AI"></textarea>
